@@ -24,7 +24,7 @@ function getMonthColumns($tgl_a, $tgl_b) {
     $columns[] = [
       'ym' => $ym,
       'label' => $label,
-      'sql' => "SUM(CASE WHEN DATE_FORMAT(l.tanggal, '%Y-%m') = '$ym' THEN 1 ELSE 0 END) AS `$label`"
+      'sql' => "SUM(CASE WHEN DATE_FORMAT(l.tanggal, '%Y-%m') = '$ym' AND LOWER(l.pemberi) != 'nihil' THEN 1 ELSE 0 END) AS `$label`"
     ];
     $start->modify('+1 month');
   }
@@ -74,23 +74,33 @@ function getMonthColumns($tgl_a, $tgl_b) {
 
             $sql = "
               SELECT
-                n.id_notaris, 
-                n.nama AS nama_notaris,
-                k.nama_kedudukan,
-                $bulan_sql,
-                COUNT(l.id_laporan) AS total,
-                sum(npf.nominal_penjaminan) as 'nominal',
-                COUNT(l.id_laporan) AS keterangan
-              FROM notaris n
-              LEFT JOIN kedudukan k ON n.id_kedudukan = k.id_kedudukan
-              LEFT JOIN laporan_entitas l 
-                ON l.id_notaris = n.id_notaris 
-                AND l.tanggal BETWEEN :tgl_a AND :tgl_b
-              LEFT JOIN nilai_penjaminan_fidusia npf on npf.nilai_penjaminan = l.nilai_penjaminan
-              WHERE n.level = 2
-                AND n.id_kedudukan = :id_kedudukan
-              GROUP BY n.id_notaris, n.nama, k.nama_kedudukan
-              ORDER BY total desc";
+                  n.id_notaris, 
+                  n.nama AS nama_notaris,
+                  k.nama_kedudukan,
+                  $bulan_sql,
+                  COUNT(
+                    CASE 
+                      WHEN LOWER(l.pemberi) != 'nihil' THEN l.id_laporan 
+                    END
+                  ) AS total,
+                  SUM(npf.nominal_penjaminan) AS nominal,
+                  COUNT(
+                    CASE 
+                      WHEN LOWER(l.pemberi) != 'nihil' THEN l.id_laporan 
+                    END
+                  ) AS keterangan
+                FROM notaris n
+                LEFT JOIN kedudukan k ON n.id_kedudukan = k.id_kedudukan
+                LEFT JOIN laporan_entitas l 
+                  ON l.id_notaris = n.id_notaris 
+                  AND l.tanggal BETWEEN :tgl_a AND :tgl_b
+                LEFT JOIN nilai_penjaminan_fidusia npf ON npf.nilai_penjaminan = l.nilai_penjaminan
+                WHERE n.level = 2 
+                  AND n.aktif = '1'
+                  AND n.id_kedudukan = :id_kedudukan
+                GROUP BY n.id_notaris, n.nama, k.nama_kedudukan
+                ORDER BY total DESC
+            ";
 
             $stmt = $koneksi->prepare($sql);
             $stmt->bindParam(':tgl_a', $tgl_a);

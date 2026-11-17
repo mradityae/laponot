@@ -49,7 +49,7 @@ if (isset($_POST['generate_password'])) {
             $mail->SMTPSecure = 'tls';
             $mail->Port       = 587;
 
-            $mail->setFrom('smtp@kanwiljabar.com', 'Aplikasi Fidusia Kanwil Kemenkumham Jabar');
+            $mail->setFrom('smtp@kanwiljabar.com', 'Aplikasi Fidusia Kanwil kemenkum Jabar');
             $mail->addAddress($email, $nTama);
             $mail->isHTML(true);
             $mail->Subject = 'AKUN APLIKASI FIDUSIA ANDA';
@@ -62,7 +62,7 @@ if (isset($_POST['generate_password'])) {
                 </ul>
                 <p>Silakan login dan segera ubah password Anda setelah masuk ke sistem.</p>
                 <br><br>
-                <em>Email ini dikirim otomatis oleh sistem Aplikasi Fidusia Kanwil Kemenkumham Jawa Barat.</em>
+                <em>Email ini dikirim otomatis oleh sistem Aplikasi Fidusia Kanwil kemenkum Jawa Barat.</em>
             ";
             $mail->AltBody = "Email: $email\nPassword: $plainPassword";
 

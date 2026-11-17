@@ -293,6 +293,7 @@ $daftar_libur = getHariLiburNasional();
                                         <th style="width: 180px; text-align: center;">Status Penanganan</th>
                                         <th style="width: 90px; text-align: center;">Aksi</th>
                                         <th style="width:180px; text-align:center;">Status Verifikasi</th>
+                                        <th style="width:180px; text-align:center;">Catatan Verifikasi</th>
                                         <th style="min-width: 250px;">Daftar Seluruh Berkas Perkara (PDF)</th>
                                         <th style="width: 130px; text-align: center;">Data Dukung</th>
                                     </tr>
@@ -442,6 +443,9 @@ $daftar_libur = getHariLiburNasional();
                                             <?php else: ?>
                                                 <span style="color:#94a3b8;">-</span>
                                             <?php endif; ?>
+                                        </td>
+                                        <td style="font-weight: 500; color: #334155;">
+                                            <?= !empty($data['catatan_verifikasi']) ? htmlspecialchars($data['catatan_verifikasi']) : '<span class="text-muted" style="font-style: italic;"> - </span>'; ?>
                                         </td>
                                         <td>
                                             <div style="display: flex; flex-wrap: wrap; gap: 2px;">

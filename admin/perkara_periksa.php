@@ -117,7 +117,7 @@ function renderFileStatus($nama_file_db) {
     .btn-view-doc { background: #fff; color: #2563eb; border: 1px solid #bfdbfe; padding: 4px 10px; border-radius: 5px; font-size: 11px; font-weight: 600; text-decoration: none !important; transition: all 0.2s; }
     .btn-view-doc:hover { background: #2563eb; color: #fff; border-color: #2563eb; }
     
-    .input-file-custom { border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; padding: 6px 12px; font-size: 13px; color: #475569; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02); }
+    .input-file-custom { border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; padding: 6px 12px; font-size: 13px; color: #475569; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02); height: auto; }
     .input-file-custom:focus { border-color: #3b82f6; outline: none; }
 
     /* Link Field & Addons */
@@ -207,6 +207,8 @@ function renderFileStatus($nama_file_db) {
         border-color:#2563EB;
         box-shadow:0 0 0 3px rgba(37,99,235,.15);
     }
+    
+    .file-note { font-size: 11px; color: #64748b; margin-top: 6px; display: block; font-style: italic; }
 </style>
 
 <!-- ==========================================
@@ -291,7 +293,8 @@ function renderFileStatus($nama_file_db) {
                                         <!-- Render Status Eksistensi File & Tombol Lihat -->
                                         <?= renderFileStatus($perkara[$f[0]]); ?>
                                         
-                                        <input type="file" name="<?= $f[0]; ?>" class="form-control input-file-custom" accept="application/pdf">
+                                        <input type="file" name="<?= $f[0]; ?>" class="form-control input-file-custom file-upload-check" accept="application/pdf">
+                                        <small class="file-note">*Format PDF, Maksimal 10 MB</small>
                                     </div>
                                 </div>
                                 <?php endforeach; ?>
@@ -325,11 +328,8 @@ function renderFileStatus($nama_file_db) {
                                 </div>
 
                                 <div class="form-group">
-
                                     <label>Status Penanganan</label>
-
-                                    <select name="status" class="form-select-custom">
-
+                                    <select name="status" class="form-select-custom" <?= ($perkara['verifikasi'] === 'Terverifikasi') ? 'disabled' : ''; ?>>
                                         <option value="Proses Pemeriksaan MPD"
                                             <?= ($perkara['status']=="Proses Pemeriksaan MPD")?'selected':'';?>>
                                             🟡 Proses Pemeriksaan MPD
@@ -344,23 +344,22 @@ function renderFileStatus($nama_file_db) {
                                             <?= ($perkara['status']=="Diteruskan ke MPW")?'selected':'';?>>
                                             🔵 Diteruskan ke MPW
                                         </option>
-
                                     </select>
-
+                                    <?php if ($perkara['verifikasi'] === 'Terverifikasi'): ?>
+                                        <!-- Hidden input agar nilai 'status' tetap terkirim saat form di-submit meskipun select-nya disabled -->
+                                        <input type="hidden" name="status" value="<?= htmlspecialchars($perkara['status']); ?>">
+                                    <?php endif; ?>
                                 </div>
 
                                 <div class="form-group" style="margin-top:20px;">
-
                                     <label>Keterangan</label>
-
                                     <textarea
                                         class="form-control"
                                         rows="5"
                                         name="keterangan"
-                                        placeholder="Masukkan catatan hasil pemeriksaan atau keputusan majelis..."><?= htmlspecialchars($perkara['keterangan']); ?></textarea>
-
+                                        placeholder="Masukkan catatan hasil pemeriksaan atau keputusan majelis..."
+                                        <?= ($perkara['verifikasi'] === 'Terverifikasi') ? 'disabled' : ''; ?>><?= htmlspecialchars($perkara['keterangan']); ?></textarea>
                                 </div>
-
                             </div>
 
                             <hr style="border-top: 1px solid #f1f5f9; margin: 25px 0;">
@@ -384,3 +383,28 @@ function renderFileStatus($nama_file_db) {
 </div>
 
 <?php include "footer.php"; ?>
+
+<script>
+$(document).ready(function() {
+    // Validasi Real-time Format PDF & Ukuran Maksimal 10 MB di Frontend
+    $('.file-upload-check').change(function() {
+        if (this.files && this.files[0]) {
+            let file = this.files[0];
+            
+            // Cek ekstensi / MIME type PDF
+            if (file.type !== 'application/pdf') {
+                alert('Format berkas harus berupa PDF!');
+                $(this).val('');
+                return false;
+            }
+            
+            // Cek ukuran maksimal 10 MB (10 * 1024 * 1024 bytes)
+            if (file.size > 10 * 1024 * 1024) {
+                alert('Ukuran file terlalu besar! Batas maksimal adalah 10 MB.');
+                $(this).val('');
+                return false;
+            }
+        }
+    });
+});
+</script>

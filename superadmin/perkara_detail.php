@@ -231,13 +231,13 @@ $baseUrl = isset($url) ? $url : '';
 
 /* Custom Warning/Verification Alert box */
 .verification-box {
-    background-color: #f0f7ff; /* Biru sangat muda */
-    border: 1px solid #dbeafe;     /* Border biru muda */
-    border-left: 4px solid #2563eb;/* Garis aksen kiri biru tegas */
+    background-color: #f0f7ff;
+    border: 1px solid #dbeafe;
+    border-left: 4px solid #2563eb;
     border-radius: 8px;
     padding: 16px;
     font-size: 14px;
-    color: #1e40af;                /* Teks warna biru gelap */
+    color: #1e40af;
     line-height: 1.5;
 }
 .verification-box.empty {
@@ -274,24 +274,33 @@ $baseUrl = isset($url) ? $url : '';
                         <div>
                             <h3 class="card-section-title mb-1">
                                 <i class="fa fa-gavel text-primary mr-2"></i>
-                                Dokumen Putusan
+                                Dokumen & Hasil Putusan MPW
                             </h3>
                             <small class="text-muted">
-                                Upload dokumen Putusan MPW dan/atau Putusan MPP.
+                                Upload dokumen Putusan MPW/MPP serta isi catatan/keterangan putusan.
                             </small>
                         </div>
 
-                        <?php if(!empty($data['putusan_mpw']) || !empty($data['putusan_mpp'])): ?>
+                        <?php if(!empty($data['putusan_mpw']) || !empty($data['putusan_mpp']) || !empty($data['putusan'])): ?>
                             <span class="badge badge-success badge-pill px-3 py-2">
                                 <i class="fa fa-check-circle"></i>
-                                Dokumen Tersedia
+                                Putusan Tersedia
                             </span>
                         <?php else: ?>
                             <span class="badge badge-warning badge-pill px-3 py-2">
                                 <i class="fa fa-clock-o"></i>
-                                Belum Upload
+                                Belum Ada Putusan
                             </span>
                         <?php endif; ?>
+                    </div>
+
+                    <!-- Kolom Isian Putusan (Text / Keterangan Putusan) -->
+                    <div class="form-group mb-4">
+                        <label for="putusan" class="font-weight-bold text-dark">
+                            <i class="fa fa-edit text-primary mr-1"></i> Putusan
+                        </label>
+                        <input type="text" class="form-control" id="putusan" name="putusan" value="<?= htmlspecialchars($data['putusan'] ?? ''); ?>" placeholder="Masukkan ringkasan atau hasil putusan MPW di sini...">
+                        <small class="form-text text-muted">Isian teks singkat mengenai hasil putusan majelis.</small>
                     </div>
 
                     <div class="row">
@@ -300,7 +309,7 @@ $baseUrl = isset($url) ? $url : '';
                                 <div class="card-header bg-light d-flex justify-content-between align-items-center">
                                     <strong>
                                         <i class="fa fa-balance-scale text-primary mr-1"></i>
-                                        Putusan MPW
+                                        Dokumen Putusan MPW
                                     </strong> 
                                     <?php if(!empty($data['putusan_mpw'])): ?>
                                         <span class="badge badge-success">Sudah Upload</span>
@@ -359,7 +368,7 @@ $baseUrl = isset($url) ? $url : '';
                     <hr>
                     <div class="text-right">
                         <button type="submit" name="simpan_putusan" class="btn btn-primary px-4">
-                            <i class="fa fa-save mr-1"></i> Simpan Dokumen Putusan
+                            <i class="fa fa-save mr-1"></i> Simpan Data Putusan
                         </button>
                     </div>
                 </div>
@@ -411,6 +420,19 @@ $baseUrl = isset($url) ? $url : '';
                             <div class="info-item">
                                 <div class="info-label">Pelapor</div>
                                 <div class="info-value"><?= htmlspecialchars($data['nama_pelapor']); ?></div>
+                            </div>
+                            <!-- Tambahan Tampilan Informasi Putusan jika sudah ada isinya -->
+                            <div class="info-item">
+                                <div class="info-label">Putusan MPW</div>
+                                <div class="info-value">
+                                    <?php if(!empty($data['putusan'])): ?>
+                                        <div style="background: var(--slate-50); padding: 10px; border-radius: 6px; border: 1px solid var(--slate-200);">
+                                            <?= nl2br(htmlspecialchars($data['putusan'])); ?>
+                                        </div>
+                                    <?php else: ?>
+                                        <span class="text-muted font-italic">- Belum diisi -</span>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                             <div class="info-item">
                                 <div class="info-label">Tanggal Input Sistem</div>

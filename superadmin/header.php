@@ -127,13 +127,18 @@
                     </li>                 
                     <!-- <li>
                         <a href="perkara_index"><i class="fa fa-file-text-o"></i>Daftar Perkara</a>
-                    </li> -->
+                    </li> -->    
                     <li>
-                        <a href="daftar_logs"><i class="fa fa-file-text-o"></i>Daftar Logs</a>
-                    </li>
-                    <li>
-                        <a href="dashboard_fidusia"><i class="fa fa-dashboard "></i>Dashboard Fidusia</a>
-                    </li>             
+                        <a href="index"><i class="fa fa-dashboard"></i>Register Perkara <span class="fa arrow"></span></a></a>
+                            <ul class="nav nav-second-level ">
+                                <li>
+                                    <a href="dashboard_perkara"><i class="fa fa-bar-chart"></i>Dashboard</a>
+                                </li>
+                                <li>
+                                    <a href="perkara_index"><i class="fa fa-calendar"></i>Register Perkara</a>
+                                </li>
+                            </ul>
+                    </li> 
                     <li>
                         <a href="index"><i class="fa fa-dashboard "></i>Dashboard Laporan Notaris <span class="fa arrow"></span></a></a>
                             <ul class="nav nav-second-level ">
@@ -169,6 +174,9 @@
                         <a href="index"><i class="fa fa-file-text-o"></i>Fidusia <span class="fa arrow"></span></a></a>
                             <ul class="nav nav-second-level ">
                                 <li>
+                                    <a href="dashboard_fidusia"><i class="fa fa-dashboard "></i>Dashboard Fidusia</a>
+                                </li>
+                                <li>
                                     <a href="rekap_data_entitas"><i class="fa fa-file-text-o"></i>Rekap Laporan Fidusia</a>
                                 </li>
                                 <li>
@@ -184,9 +192,6 @@
                     </li>
                     <li>
                         <a href="hasil_survey"><i class="fa fa-bar-chart "></i>Survey</a>
-                    </li>
-                    <li>
-                        <a href="register_mpw_tabel"><i class="fa fa-plus-square-o "></i>Register Perkara MPW</a>
                     </li>
                     <li>
                         <a href="#"  onclick='konfirmasiKeluar()'><i class="fa fa-sign-out"></i>Keluar</a>
