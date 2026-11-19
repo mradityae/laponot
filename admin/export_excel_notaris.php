@@ -11,6 +11,7 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 
 include("../config/koneksi.php");
 include("../models/models.php");
@@ -27,27 +28,40 @@ if (empty($kedudukan)) {
 
 $level = 2;
 
-// Query rekapitulasi akta
+// Query rekapitulasi akta (Buku Daftar + Dibukukan + Disahkan + Protes dipisah dengan Akta Wasiat)
 $sql = "
     SELECT n.*, 
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 1 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS jan,
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 2 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS feb,
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 3 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS mar,
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 4 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS apr,
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 5 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS mei,
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 6 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS jun,
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 7 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS jul,
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 8 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS agu,
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 9 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS sep,
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 10 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS okt,
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 11 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS nov,
-        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 12 THEN (l.jml_tangan_dibukukan + l.jml_tangan_disahkan + l.jml_buku_protes) ELSE 0 END), 0) AS des
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 1 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS jan,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 2 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS feb,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 3 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS mar,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 4 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS apr,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 5 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS mei,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 6 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS jun,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 7 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS jul,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 8 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS agu,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 9 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS sep,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 10 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS okt,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 11 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS nov,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 12 THEN (COALESCE(l.jml_buku_daftar, 0) + COALESCE(l.jml_tangan_dibukukan, 0) + COALESCE(l.jml_tangan_disahkan, 0) + COALESCE(l.jml_buku_protes, 0)) ELSE 0 END), 0) AS des,
+
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 1 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_jan,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 2 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_feb,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 3 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_mar,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 4 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_apr,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 5 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_mei,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 6 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_jun,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 7 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_jul,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 8 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_agu,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 9 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_sep,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 10 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_okt,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 11 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_nov,
+        COALESCE(SUM(CASE WHEN MONTH(l.tanggal) = 12 THEN COALESCE(l.jml_akta_wasiat, 0) ELSE 0 END), 0) AS wasiat_des
     FROM notaris n 
     LEFT JOIN laporan l ON n.id_notaris = l.id_notaris AND YEAR(l.tanggal) = :tahun
     WHERE n.level = :level AND n.id_kedudukan = :id_kedudukan
 ";
 
-if($aktif == "0"){
+if ($aktif == "0") {
     $sql .= " AND n.aktif = :aktif ";
 }
 
@@ -58,7 +72,7 @@ $ambil->bindParam(":tahun", $tahun);
 $ambil->bindParam(":level", $level);
 $ambil->bindParam(":id_kedudukan", $kedudukan);
 
-if($aktif == "0"){
+if ($aktif == "0") {
     $ambil->bindParam(":aktif", $aktif);
 }
 
@@ -75,10 +89,10 @@ $sheet->setTitle('Rekap Akta Notaris');
 // Tampilkan gridlines Excel
 $sheet->setShowGridLines(true);
 
-// 1. JUDUL DI TENGAH (Merge dari Kolom A s.d R)
-$sheet->mergeCells('A1:R1');
-$sheet->mergeCells('A2:R2');
-$sheet->mergeCells('A3:R3');
+// 1. JUDUL DI TENGAH (Merge dari Kolom A s.d AE)
+$sheet->mergeCells('A1:AE1');
+$sheet->mergeCells('A2:AE2');
+$sheet->mergeCells('A3:AE3');
 
 $sheet->setCellValue('A1', 'REKAPITULASI JUMLAH AKTA NOTARIS TAHUN ' . $tahun);
 $sheet->setCellValue('A2', 'WILAYAH: ' . strtoupper(getWilayah($koneksi, $kedudukan)));
@@ -91,7 +105,7 @@ $titleStyle = [
         'vertical' => Alignment::VERTICAL_CENTER,
     ],
 ];
-$sheet->getStyle('A1:R3')->applyFromArray($titleStyle);
+$sheet->getStyle('A1:AE3')->applyFromArray($titleStyle);
 $sheet->getStyle('A1')->getFont()->setSize(14);
 $sheet->getRowDimension(1)->setRowHeight(25);
 $sheet->getRowDimension(2)->setRowHeight(20);
@@ -103,23 +117,34 @@ $sheet->mergeCells('B5:B6');
 $sheet->mergeCells('C5:C6');
 $sheet->mergeCells('D5:D6');
 $sheet->mergeCells('E5:E6');
-$sheet->mergeCells('F5:Q5'); // Kolom Bulan Jan - Des
-$sheet->mergeCells('R5:R6'); // Total Tahun
+$sheet->mergeCells('F5:Q5');   // Kolom Bulan Jan - Des (Akta Utama)
+$sheet->mergeCells('R5:R6');   // Total Tahun (Akta Utama)
+$sheet->mergeCells('S5:AD5');  // Kolom Bulan Jan - Des (Akta Wasiat)
+$sheet->mergeCells('AE5:AE6'); // Total Wasiat
 
 $sheet->setCellValue('A5', 'No');
 $sheet->setCellValue('B5', 'Nama Notaris');
 $sheet->setCellValue('C5', 'Email');
 $sheet->setCellValue('D5', 'Telepon');
 $sheet->setCellValue('E5', 'Status');
-$sheet->setCellValue('F5', 'Jumlah Akta (Dibukukan + Disahkan + Protes) Tahun ' . $tahun);
+$sheet->setCellValue('F5', 'Jumlah Akta (Buku Daftar + Dibukukan + Disahkan + Protes) Tahun ' . $tahun);
 $sheet->setCellValue('R5', 'Total Tahun');
+$sheet->setCellValue('S5', 'Jumlah Akta Wasiat Tahun ' . $tahun);
+$sheet->setCellValue('AE5', 'Total Wasiat');
 
-// Nama Bulan (Baris 6 untuk kolom F sampai Q)
+// Nama Bulan (Baris 6 untuk kolom F-Q dan S-AD)
 $bulan_labels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-$col_idx = ord('F'); 
-foreach ($bulan_labels as $bln) {
-    $sheet->setCellValue(chr($col_idx) . '6', $bln);
-    $col_idx++;
+
+// Kolom F (index 6) sampai Q (index 17)
+foreach ($bulan_labels as $i => $bln) {
+    $colLetter = Coordinate::stringFromColumnIndex(6 + $i);
+    $sheet->setCellValue($colLetter . '6', $bln);
+}
+
+// Kolom S (index 19) sampai AD (index 30)
+foreach ($bulan_labels as $i => $bln) {
+    $colLetter = Coordinate::stringFromColumnIndex(19 + $i);
+    $sheet->setCellValue($colLetter . '6', $bln);
 }
 
 // Styling Header Tabel
@@ -143,7 +168,7 @@ $headerStyle = [
         ],
     ],
 ];
-$sheet->getStyle('A5:R6')->applyFromArray($headerStyle);
+$sheet->getStyle('A5:AE6')->applyFromArray($headerStyle);
 $sheet->getRowDimension(5)->setRowHeight(22);
 $sheet->getRowDimension(6)->setRowHeight(20);
 
@@ -154,6 +179,10 @@ $no = 1;
 foreach ($data_notaris as $row) {
     $total_tahun = $row['jan'] + $row['feb'] + $row['mar'] + $row['apr'] + $row['mei'] + $row['jun'] + 
                    $row['jul'] + $row['agu'] + $row['sep'] + $row['okt'] + $row['nov'] + $row['des'];
+
+    $total_wasiat = $row['wasiat_jan'] + $row['wasiat_feb'] + $row['wasiat_mar'] + $row['wasiat_apr'] + 
+                    $row['wasiat_mei'] + $row['wasiat_jun'] + $row['wasiat_jul'] + $row['wasiat_agu'] + 
+                    $row['wasiat_sep'] + $row['wasiat_okt'] + $row['wasiat_nov'] + $row['wasiat_des'];
 
     $status_teks = ($row['aktif'] == 1 ? "Aktif" : "Belum Aktif");
 
@@ -166,7 +195,7 @@ foreach ($data_notaris as $row) {
     
     $sheet->setCellValue('E' . $rowNum, $status_teks);
     
-    // Bulan Jan - Des
+    // Bulan Jan - Des (Buku Daftar + Dibukukan + Disahkan + Protes)
     $sheet->setCellValue('F' . $rowNum, (int)$row['jan']);
     $sheet->setCellValue('G' . $rowNum, (int)$row['feb']);
     $sheet->setCellValue('H' . $rowNum, (int)$row['mar']);
@@ -180,17 +209,36 @@ foreach ($data_notaris as $row) {
     $sheet->setCellValue('P' . $rowNum, (int)$row['nov']);
     $sheet->setCellValue('Q' . $rowNum, (int)$row['des']);
     
-    // Total Tahun
+    // Total Tahun (Akta Utama)
     $sheet->setCellValue('R' . $rowNum, (int)$total_tahun);
+    $sheet->getStyle('R' . $rowNum)->getFont()->setBold(true);
+
+    // Bulan Jan - Des (Akta Wasiat)
+    $sheet->setCellValue('S' . $rowNum, (int)$row['wasiat_jan']);
+    $sheet->setCellValue('T' . $rowNum, (int)$row['wasiat_feb']);
+    $sheet->setCellValue('U' . $rowNum, (int)$row['wasiat_mar']);
+    $sheet->setCellValue('V' . $rowNum, (int)$row['wasiat_apr']);
+    $sheet->setCellValue('W' . $rowNum, (int)$row['wasiat_mei']);
+    $sheet->setCellValue('X' . $rowNum, (int)$row['wasiat_jun']);
+    $sheet->setCellValue('Y' . $rowNum, (int)$row['wasiat_jul']);
+    $sheet->setCellValue('Z' . $rowNum, (int)$row['wasiat_agu']);
+    $sheet->setCellValue('AA' . $rowNum, (int)$row['wasiat_sep']);
+    $sheet->setCellValue('AB' . $rowNum, (int)$row['wasiat_okt']);
+    $sheet->setCellValue('AC' . $rowNum, (int)$row['wasiat_nov']);
+    $sheet->setCellValue('AD' . $rowNum, (int)$row['wasiat_des']);
+
+    // Total Wasiat
+    $sheet->setCellValue('AE' . $rowNum, (int)$total_wasiat);
+    $sheet->getStyle('AE' . $rowNum)->getFont()->setBold(true);
 
     // Styling Baris Data
-    $sheet->getStyle('A' . $rowNum . ':R' . $rowNum)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
+    $sheet->getStyle('A' . $rowNum . ':AE' . $rowNum)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
     $sheet->getStyle('A' . $rowNum)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
     $sheet->getStyle('D' . $rowNum)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_LEFT);
     $sheet->getStyle('E' . $rowNum)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
     
     // Center alignment untuk angka-angka bulan & total
-    $sheet->getStyle('F' . $rowNum . ':R' . $rowNum)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+    $sheet->getStyle('F' . $rowNum . ':AE' . $rowNum)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
     
     $sheet->getRowDimension($rowNum)->setRowHeight(20);
 
@@ -205,9 +253,10 @@ $sheet->getColumnDimension('C')->setWidth(25);  // Email
 $sheet->getColumnDimension('D')->setWidth(16);  // Telepon
 $sheet->getColumnDimension('E')->setWidth(14);  // Status
 
-// Kolom Bulan Jan - Des (F sampai Q) dan Total (R) dibuat pas untuk angka
-foreach (range('F', 'R') as $colID) {
-    $sheet->getColumnDimension($colID)->setWidth(9);
+// Kolom Bulan Jan - Des & Total (F sampai AE / index 6 sampai 31)
+for ($colIndex = 6; $colIndex <= 31; $colIndex++) {
+    $colID = Coordinate::stringFromColumnIndex($colIndex);
+    $sheet->getColumnDimension($colID)->setWidth(10);
 }
 
 // Bersihkan output buffer
