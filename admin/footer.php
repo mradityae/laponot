@@ -1,5 +1,5 @@
 <div id="footer-sec">
-        &copy; 2020 KANWIL kemenkum JABAR 
+        &copy; 2020 KANWIL Kemenkumham JABAR 
 </div>
     <!-- /. FOOTER  -->
     <!-- SCRIPTS -AT THE BOTOM TO REDUCE THE LOAD TIME-->

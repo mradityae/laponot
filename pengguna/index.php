@@ -13,6 +13,49 @@ try {
 
     // Modal muncul jika NIK null, kosong, atau cuma spasi
     $showModal = (empty($dataNotaris['nik']) || trim($dataNotaris['nik']) == '') ? true : false;
+
+     // Default
+    $showModalFidusia = false;
+
+    // Kalau NIK sudah ada, cek rekap fidusia bulan ini
+    if (!$showModal) {
+        $showModalFidusia = false;
+        $bulanKurang = [];
+
+        if(!$showModal){
+
+            $tahun = date('Y');
+            $bulanSekarang = date('n');
+
+            for($i=1;$i<$bulanSekarang;$i++){
+
+                $bulan = sprintf("%04d-%02d-01",$tahun,$i);
+
+                $cek = $koneksi->prepare("
+                    SELECT COUNT(*) jml
+                    FROM rekap_fidusia
+                    WHERE id_notaris=:id
+                    AND bulan=:bulan
+                ");
+
+                $cek->execute([
+                    ':id'=>$id,
+                    ':bulan'=>$bulan
+                ]);
+
+                $hasil = $cek->fetch(PDO::FETCH_ASSOC);
+
+                if($hasil['jml']==0){
+
+                    $showModalFidusia = true;
+                    $bulanKurang[] = $bulan;
+
+                }
+
+            }
+
+        }
+    }
 } catch (PDOException $e) {
     $showModal = false; 
 }
@@ -122,21 +165,108 @@ try {
     </div>
 </div>
 
+<!-- MODAL WAJIB REKAP FIDUSIA -->
+<div class="modal fade" id="modalFidusia"
+     tabindex="-1"
+     role="dialog"
+     data-backdrop="static"
+     data-keyboard="false">
+
+    <div class="modal-dialog">
+        <div class="modal-content">
+
+            <div class="modal-header"
+                 style="background:#f0ad4e;color:#fff;">
+                <h4 class="modal-title">
+                    <i class="fa fa-warning"></i>
+                    <b>WAJIB MENGISI REKAP AKTA FIDUSIA</b>
+                </h4>
+            </div>
+
+            <form action="<?=$url;?>act/proses_rekap_fidusia.php" method="POST">
+
+                <div class="modal-body">
+
+                    <div class="alert alert-warning">
+                        Silakan lengkapi rekap akta fidusia yang belum diisi di bawah ini.
+                        <br><br>
+                        Silakan mengisi jumlah akta fidusia terlebih dahulu sebelum menggunakan aplikasi. 
+                        <b> Jika Nihil, isi 0 saja </b>
+                        <br> 
+                        Untuk Melihat Rekap Fidusia Anda Jika Memang sama dengan Sistem Kabayan = 
+                        <a href="<?= $url; ?>pengguna/dashboard_fidusia" target="_blank"> Link </a>
+                    </div>
+
+                    <?php foreach($bulanKurang as $bulan){ ?>
+
+                        <div class="form-group">
+
+                            <label>
+                                <?=date('F Y',strtotime($bulan));?>
+                            </label>
+
+                            <input
+                                type="hidden"
+                                name="bulan[]"
+                                value="<?=$bulan;?>">
+
+                            <input
+                                type="number"
+                                class="form-control"
+                                name="jumlah_akta_fidusia[]"
+                                min="0"
+                                placeholder="Masukkan jumlah akta fidusia"
+                                required>
+
+                        </div>
+
+                        <?php } ?>
+
+                    <input type="hidden"
+                           name="id_notaris"
+                           value="<?=$id;?>">
+
+                </div>
+
+                <div class="modal-footer">
+
+                    <button class="btn btn-success btn-block"
+                            type="submit"
+                            name="simpan">
+                        SIMPAN REKAP FIDUSIA
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+    </div>
+</div>
+
 <?php
 include "footer.php";
 ?>
 
-<?php if ($showModal): ?>
-<script type="text/javascript">
-    $(document).ready(function(){
-        $('#modalNik').modal('show');
-    });
+<script>
 
-    function isNumberKey(evt){
-        var charCode = (evt.which) ? evt.which : event.keyCode
-        if (charCode > 31 && (charCode < 48 || charCode > 57))
-            return false;
-        return true;
-    }
+function isNumberKey(evt){
+    var charCode = (evt.which) ? evt.which : event.keyCode;
+
+    if(charCode > 31 && (charCode < 48 || charCode > 57))
+        return false;
+
+    return true;
+}
+
+$(document).ready(function(){
+
+    <?php if($showModal){ ?>
+        $('#modalNik').modal('show');
+    <?php } elseif($showModalFidusia){ ?>
+        $('#modalFidusia').modal('show');
+    <?php } ?>
+
+});
+
 </script>
-<?php endif; ?>

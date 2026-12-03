@@ -1,6 +1,7 @@
 <?php
 include "header.php";
 include "../config/koneksi.php";
+include_once __DIR__ . '/../config/perkara_helper.php';
 
 $id_perkara = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 
@@ -62,7 +63,7 @@ function renderFileStatus($nama_file_db) {
         return '
         <div class="status-doc-wrapper">
             <span class="badge-custom badge-success-light"><i class="fa fa-check-circle"></i> Tersedia</span>
-            <a href="/laponot/'.$nama_file_db.'" target="_blank" class="btn-view-doc">
+            <a href="'.htmlspecialchars((isset($GLOBALS['url']) ? $GLOBALS['url'] : '../') . ltrim($nama_file_db, '/')).'" target="_blank" class="btn-view-doc">
                 <i class="fa fa-eye"></i> Lihat Berkas
             </a>
         </div>';
@@ -246,6 +247,24 @@ function renderFileStatus($nama_file_db) {
                             <span class="info-label">Status Pengaduan</span>
                             <?= $statusBadge; ?>
                         </div>
+                        <?php if ($status_pengaduan == 'Proses Pemeriksaan MPD'): $sisa_hari = hitungSisaHariKerja($perkara['tanggal_register'] ?? null); ?>
+                        <div class="info-block">
+                            <span class="info-label">Batas Pemeriksaan (30 Hari Kerja)</span>
+                            <p class="info-value">
+                            <?php if ($sisa_hari === null): ?>
+                                <span style="color:#94a3b8;">Tanggal register belum tercatat</span>
+                            <?php elseif ($sisa_hari >= 0): ?>
+                                <strong style="color:<?= $sisa_hari > 5 ? '#16a34a' : '#d97706'; ?>;">Sisa <?= $sisa_hari; ?> hari kerja</strong>
+                            <?php else: ?>
+                                <strong style="color:#dc2626;">Lewat <?= abs($sisa_hari); ?> hari kerja</strong>
+                            <?php endif; ?>
+                            </p>
+                        </div>
+                        <?php endif; ?>
+                        <div class="info-block">
+                            <span class="info-label">Riwayat Tanggal</span>
+                            <?= perkara_render_riwayat($perkara); ?>
+                        </div>
                         <div class="info-block">
                             <span class="info-label">Judul Perkara</span>
                             <p class="info-value" style="font-weight: 600; color: #1e293b;"><?= htmlspecialchars($perkara['judul'] ?: '-'); ?></p>
@@ -407,4 +426,4 @@ $(document).ready(function() {
         }
     });
 });
-</script>
+</script>

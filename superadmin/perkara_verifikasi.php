@@ -176,6 +176,22 @@ $has_links = !empty($data['data_dukung_link']) || !empty($data['data_dukung_tamb
                                 <td><?= formatTanggalIndo($data['tanggal_register'] ?? null); ?></td>
                             </tr>
                             <tr>
+                                <th>Tanggal Selesai di MPD</th>
+                                <td><?= formatTanggalIndo($data['tanggal_selesai_mpd'] ?? null); ?></td>
+                            </tr>
+                            <tr>
+                                <th>Tanggal Diteruskan ke MPW</th>
+                                <td><?= formatTanggalIndo($data['tanggal_diteruskan_ke_mpw'] ?? null); ?></td>
+                            </tr>
+                            <tr>
+                                <th>Tanggal Verifikasi</th>
+                                <td><?= formatTanggalIndo($data['tanggal_verifikasi'] ?? null); ?></td>
+                            </tr>
+                            <tr>
+                                <th>Tanggal Putusan</th>
+                                <td><?= formatTanggalIndo($data['tanggal_putusan'] ?? null); ?></td>
+                            </tr>
+                            <tr>
                                 <th>Judul Perkara</th>
                                 <td><?= !empty($data['judul']) ? e($data['judul']) : '-'; ?></td>
                             </tr>

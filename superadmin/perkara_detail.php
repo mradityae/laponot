@@ -438,6 +438,26 @@ $baseUrl = isset($url) ? $url : '';
                                 <div class="info-label">Tanggal Input Sistem</div>
                                 <div class="info-value" style="color: var(--slate-600);"><?= formatTanggalIndo($data['created_at']); ?></div>
                             </div>
+                            <div class="info-item">
+                                <div class="info-label">Tanggal Register</div>
+                                <div class="info-value" style="color: var(--slate-600);"><?= formatTanggalIndo($data['tanggal_register'] ?? null); ?></div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Tanggal Selesai di MPD</div>
+                                <div class="info-value" style="color: var(--slate-600);"><?= formatTanggalIndo($data['tanggal_selesai_mpd'] ?? null); ?></div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Tanggal Diteruskan ke MPW</div>
+                                <div class="info-value" style="color: var(--slate-600);"><?= formatTanggalIndo($data['tanggal_diteruskan_ke_mpw'] ?? null); ?></div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Tanggal Verifikasi</div>
+                                <div class="info-value" style="color: var(--slate-600);"><?= formatTanggalIndo($data['tanggal_verifikasi'] ?? null); ?></div>
+                            </div>
+                            <div class="info-item">
+                                <div class="info-label">Tanggal Putusan</div>
+                                <div class="info-value" style="color: var(--slate-600);"><?= formatTanggalIndo($data['tanggal_putusan'] ?? null); ?></div>
+                            </div>
                         </div>
                     </div>
 
@@ -569,4 +589,4 @@ $baseUrl = isset($url) ? $url : '';
     </div>
 </div>
 
-<?php include "footer.php"; ?>
+<?php include "footer.php"; ?>

@@ -101,7 +101,7 @@
                     <span class="sr-only">Toggle navigation</span>
                     <span class="icon-bar"></span>
                 </button>
-                <!-- <a class="navbar-brand" href="index.php">KANWIL KEMENKUMHAM JABAR</a> -->
+                <!-- <a class="navbar-brand" href="index.php">KANWIL Kemenkumham JABAR</a> -->
             </div>
 
             <div class="header-right">

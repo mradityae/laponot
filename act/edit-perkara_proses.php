@@ -1,13 +1,16 @@
 <?php
-session_save_path('../login/session');
-session_start();
+include_once __DIR__ . '/../config/perkara_helper.php';
+perkara_session_start();
 
 if (!isset($_SESSION['kode_user']) || $_SERVER['REQUEST_METHOD'] != 'POST') {
     header("Location: ../login.php");
     exit();
 }
 
-include "../config/koneksi.php";
+perkara_cek_post_terlalu_besar();
+
+include __DIR__ . '/../config/koneksi.php';
+perkara_db_siap($koneksi);
 
 function sanitize($data)
 {
@@ -71,7 +74,7 @@ try {
     // PATH FOLDER FISIK SERVER
     // =========================================================
 
-    $targetDir = dirname(__DIR__) . "/act/upload/" .
+    $targetDir = __DIR__ . "/upload/" .
         $oldData['created_by'] . "/" .
         $id_perkara . "/";
 
@@ -103,6 +106,7 @@ try {
     ];
 
     $uploadedPaths = [];
+    $fileLamaDihapus = [];
 
     // =========================================================
     // LOOP UPLOAD FILE
@@ -125,10 +129,8 @@ try {
         if ($_FILES[$inputName]['error'] !== UPLOAD_ERR_OK) {
 
             throw new Exception(
-                "Upload gagal pada file: " .
-                $inputName .
-                " | Error Code: " .
-                $_FILES[$inputName]['error']
+                "Upload gagal pada file " . $inputName . ": " .
+                perkara_upload_error_msg($_FILES[$inputName]['error'])
             );
         }
 
@@ -148,20 +150,23 @@ try {
             throw new Exception("Ukuran file {$inputName} maksimal 10MB.");
         }
 
-        // validasi mime type
-        $finfo = finfo_open(FILEINFO_MIME_TYPE);
-        $mimeType = finfo_file($finfo, $tmpFile);
-        finfo_close($finfo);
+        // validasi mime type (hanya jika ekstensi fileinfo aktif)
+        if (function_exists('finfo_open')) {
 
-        $allowedMime = [
-            'application/pdf',
-            'application/x-pdf'
-        ];
+            $finfo = finfo_open(FILEINFO_MIME_TYPE);
+            $mimeType = finfo_file($finfo, $tmpFile);
+            finfo_close($finfo);
 
-        if (!in_array($mimeType, $allowedMime)) {
-            throw new Exception(
-                "Format MIME {$inputName} tidak valid: {$mimeType}"
-            );
+            $allowedMime = [
+                'application/pdf',
+                'application/x-pdf'
+            ];
+
+            if (!in_array($mimeType, $allowedMime)) {
+                throw new Exception(
+                    "Format MIME {$inputName} tidak valid: {$mimeType}"
+                );
+            }
         }
 
         // nama file baru
@@ -207,16 +212,8 @@ try {
 
         if (!empty($oldData[$inputName])) {
 
-            $oldFilePath =
-                dirname(__DIR__) . "/" .
-                str_replace($url, '', $oldData[$inputName]);
-
-            if (
-                file_exists($oldFilePath) &&
-                is_file($oldFilePath)
-            ) {
-                unlink($oldFilePath);
-            }
+            // file lama dihapus setelah transaksi sukses (lihat bawah)
+            $fileLamaDihapus[] = $oldData[$inputName];
         }
     }
 
@@ -273,28 +270,15 @@ try {
 
     $koneksi->commit();
 
-    echo "
-    <script>
-        alert('Perubahan Data Perkara Berhasil Disimpan!');
-        window.location.href='/laponot/admin/perkara_index.php';
-    </script>
-    ";
+    foreach ($fileLamaDihapus as $pathLama) {
+        perkara_hapus_file($pathLama);
+    }
 
-    exit();
+    perkara_alert_redirect('Perubahan Data Perkara Berhasil Disimpan!', '../admin/perkara_index.php');
 
 } catch (Exception $e) {
 
-    if ($koneksi->inTransaction()) {
-        $koneksi->rollBack();
-    }
+    perkara_rollback($koneksi);
 
-    echo "
-    <script>
-        alert('Gagal Memperbarui Data:\\n" .
-        addslashes($e->getMessage()) .
-        "');
-        window.history.back();
-    </script>
-    ";
+    perkara_alert_back('Gagal Memperbarui Data:' . "\n" . $e->getMessage());
 }
-?>

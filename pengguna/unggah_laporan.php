@@ -69,8 +69,8 @@ date_default_timezone_set('Asia/Jakarta');
                         </div>
 
                         <div class="form-group">
-                            <label>Unggah File (PDF, max 5MB)</label>
-                            <input type="file" name="file" class="form-control" accept="application/pdf" required/>
+                            <label>Unggah File (PDF, max 4MB)</label>
+                            <input type="file" name="file" id="file_pdf" class="form-control" accept="application/pdf" onchange="checkFileSize(this)" required/>
                         </div>
                     </div>
                 </div>
@@ -389,6 +389,18 @@ function toggleKeterangan() {
     } else {
         noLama.style.display = 'none';
         inputLama.required = false;
+    }
+}
+
+function checkFileSize(input) {
+    if (input.files && input.files[0]) {
+        const fileSize = input.files[0].size; // dalam bytes
+        const maxSize = 4 * 1024 * 1024; // 4 MB
+        
+        if (fileSize > maxSize) {
+            alert('Ukuran file melebihi batas maksimal 4 MB. Silakan pilih file yang lebih kecil.');
+            input.value = ''; // Reset input file
+        }
     }
 }
 

@@ -113,13 +113,14 @@ $daftar_notaris = $koneksi->query("SELECT id_notaris, nama, id_kedudukan FROM no
                   <th>Nilai Penjaminan</th>
                   <th>Nomor Sertifikat</th>
                   <th>Tanggal Akta</th>
+                  <th>Nomor Akta</th>
                   <th>Tanggal Input</th>
                 </tr>
               </thead>
               <tbody>
               <?php
                 try {
-                  $sql = "SELECT n.nama, l.pemberi, l.penerima, l.tanggal, l.status, l.jenis_transaksi, l.nilai_penjaminan, l.no_sertifikat, kd.nama_kedudukan, l.created_at
+                  $sql = "SELECT l.nomor, n.nama, l.pemberi, l.penerima, l.tanggal, l.status, l.jenis_transaksi, l.nilai_penjaminan, l.no_sertifikat, kd.nama_kedudukan, l.created_at
                           FROM laporan_entitas l
                           JOIN notaris n ON l.id_notaris = n.id_notaris
                           JOIN kedudukan kd on n.id_kedudukan = kd.id_kedudukan
@@ -158,6 +159,7 @@ $daftar_notaris = $koneksi->query("SELECT id_notaris, nama, id_kedudukan FROM no
                     echo "<td>" . htmlspecialchars($row['nilai_penjaminan']) . "</td>";
                     echo "<td>" . htmlspecialchars($row['no_sertifikat']) . "</td>";
                     echo "<td>" . date('d-m-Y', strtotime($row['tanggal'])) . "</td>";
+                    echo "<td>" . htmlspecialchars($row['nomor']) . "</td>";
                     echo "<td>" . htmlspecialchars($row['created_at']) . "</td>";
                     echo "</tr>";
                     $no++;

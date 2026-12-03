@@ -49,7 +49,7 @@ $diteruskan_terverifikasi = $q_diteruskan_verif->fetch()['total'];
 $q_diteruskan_tdk = $koneksi->prepare("
     SELECT COUNT(*) as total
     from perkara_mpw
-    WHERE YEAR(created_at) = ? AND status = 'Diteruskan ke MPW' AND verifikasi != 'Terverifikasi' $where_wilayah
+    WHERE YEAR(created_at) = ? AND status = 'Diteruskan ke MPW' AND (verifikasi IS NULL OR verifikasi != 'Terverifikasi') $where_wilayah
 ");
 $q_diteruskan_tdk->execute($params_base);
 $diteruskan_belum_verif = $q_diteruskan_tdk->fetch()['total'];
@@ -446,4 +446,4 @@ function showDetailSuper(kategori){
 
 <?php
 include "footer.php";
-?>
+?>

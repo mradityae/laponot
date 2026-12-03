@@ -43,7 +43,7 @@ $q_diteruskan_tdk = $koneksi->prepare("
     WHERE id_kedudukan = ?
     AND YEAR(created_at) = ?
     AND status = 'Diteruskan ke MPW'
-    AND verifikasi != 'Terverifikasi'
+    AND (verifikasi IS NULL OR verifikasi != 'Terverifikasi')
 ");
 $q_diteruskan_tdk->execute([$kedudukan, $tahun]);
 $diteruskan_belum_verif = $q_diteruskan_tdk->fetch()['total'];
@@ -444,4 +444,4 @@ function showDetailPerkara(kategori){
 
 <?php
 include "footer.php";
-?>
+?>

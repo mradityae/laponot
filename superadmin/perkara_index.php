@@ -1,6 +1,7 @@
 <?php
 include "header.php";
 include "../config/koneksi.php";
+include_once __DIR__ . '/../config/perkara_helper.php';
 
 // ==========================================
 // 1. FUNGSI PEMBANTU
@@ -11,273 +12,654 @@ function e($value) {
 }
 
 function formatTanggalIndo($datetime) {
-
-    if (empty($datetime) || $datetime == '0000-00-00 00:00:00') {
-        return '-';
-    }
-
+    if (empty($datetime) || $datetime == '0000-00-00 00:00:00') return '-';
     $bulan = [
-        1 => 'Januari',
-        'Februari',
-        'Maret',
-        'April',
-        'Mei',
-        'Juni',
-        'Juli',
-        'Agustus',
-        'September',
-        'Oktober',
-        'November',
-        'Desember'
+        1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
     ];
-
     $timestamp = strtotime($datetime);
-
-    if ($timestamp === false) {
-        return '-';
-    }
-
-    return date('j', $timestamp) . ' ' .
-           $bulan[(int)date('n', $timestamp)] . ' ' .
-           date('Y', $timestamp) . ' ' .
-           date('H:i', $timestamp);
+    if ($timestamp === false) return '-';
+    return date('j', $timestamp) . ' ' . $bulan[(int)date('n', $timestamp)] . ' ' . date('Y', $timestamp) . ' ' . date('H:i', $timestamp);
 }
 
-function getHariLiburNasional() {
+function formatTanggalSajaIndo($tanggal) {
+    if (empty($tanggal) || $tanggal == '0000-00-00') return '-';
+    $bulan = [
+        1 => 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+        'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+    $timestamp = strtotime($tanggal);
+    if ($timestamp === false) return e($tanggal);
+    return date('j', $timestamp) . ' ' . $bulan[(int)date('n', $timestamp)] . ' ' . date('Y', $timestamp);
+}
 
-    static $list_libur = null;
+function hitungRentangKalenderPerkara($tanggal_register, array $daftar_libur = []) {
+    if (perkara_tgl_kosong($tanggal_register)) return null;
+    $ts = strtotime($tanggal_register);
+    if ($ts === false) return null;
 
-    if ($list_libur !== null) {
-        return $list_libur;
-    }
+    $start_ts = strtotime(date('Y-m-d', $ts));
+    $today_ymd = date('Y-m-d');
+    $libur_set = array_flip($daftar_libur);
+    $hari_list = [];
+    $hari_kerja_ke = 0;
+    $deadline_ymd = null;
+    $cursor_ts = $start_ts;
+    $guard = 0;
 
-    $list_libur = [];
+    while ($hari_kerja_ke < 30 && $guard < 365) {
+        $guard++;
+        $ymd = date('Y-m-d', $cursor_ts);
+        $w = (int)date('N', $cursor_ts);
+        $is_weekend = ($w >= 6);
+        $is_libur = isset($libur_set[$ymd]);
+        $is_kerja = (!$is_weekend && !$is_libur);
+        $nomor_hari_kerja = null;
 
-    $tahun_sekarang = date('Y');
-
-    $api_url = "https://dayoffapi.vercel.app/api?year=" . $tahun_sekarang;
-
-    $ctx = stream_context_create([
-        'http' => [
-            'timeout' => 2
-        ]
-    ]);
-
-    $response = @file_get_contents($api_url, false, $ctx);
-
-    if ($response) {
-
-        $data = json_decode($response, true);
-
-        if (is_array($data)) {
-
-            foreach ($data as $row) {
-
-                if (isset($row['date'])) {
-                    $list_libur[] = $row['date'];
-                }
-
-            }
-
+        if ($is_kerja) {
+            $hari_kerja_ke++;
+            $nomor_hari_kerja = $hari_kerja_ke;
+            if ($hari_kerja_ke === 30) $deadline_ymd = $ymd;
         }
 
+        $hari_list[] = [
+            'ymd' => $ymd, 'tgl_label' => date('d M', $cursor_ts),
+            'hari_nama' => ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'][$w - 1],
+            'is_start' => ($cursor_ts === $start_ts), 'is_today' => ($ymd === $today_ymd),
+            'is_weekend' => $is_weekend, 'is_libur' => $is_libur, 'is_kerja' => $is_kerja,
+            'hari_kerja_ke' => $nomor_hari_kerja, 'is_deadline' => ($hari_kerja_ke === 30 && $is_kerja),
+        ];
+        $cursor_ts = strtotime('+1 day', $cursor_ts);
     }
 
-    return $list_libur;
-}
-
-function hitungSisaHariKerja($tgl_input, $daftar_libur = []) {
-
-    $target_days = 31;
-
-    $start_date = strtotime(date('Y-m-d', strtotime($tgl_input)));
-    $current_date = strtotime(date('Y-m-d'));
-
-    if (empty($daftar_libur)) {
-        $daftar_libur = getHariLiburNasional();
-    }
-
-    $days_elapsed = 0;
-    $tmp_date = $start_date;
-
-    while ($tmp_date <= $current_date) {
-
-        $w = date('N', $tmp_date);
-        $tanggal_format = date('Y-m-d', $tmp_date);
-
-        if ($w < 6 && !in_array($tanggal_format, $daftar_libur)) {
-            $days_elapsed++;
+    $libur_dalam_rentang = [];
+    if (!empty($hari_list)) {
+        $rentang_set = array_flip(array_column($hari_list, 'ymd'));
+        foreach ($daftar_libur as $tgl_lib) {
+            if (isset($rentang_set[$tgl_lib])) $libur_dalam_rentang[] = $tgl_lib;
         }
-
-        $tmp_date = strtotime("+1 day", $tmp_date);
     }
 
-    return $target_days - $days_elapsed;
+    return [
+        'tanggal_register_ymd' => date('Y-m-d', $start_ts), 'deadline_ymd' => $deadline_ymd,
+        'total_hari_kalender' => count($hari_list), 'total_hari_kerja' => $hari_kerja_ke,
+        'libur_dalam_rentang' => $libur_dalam_rentang, 'hari_list' => $hari_list,
+    ];
 }
+
+// getHariLiburNasional() & hitungSisaHariKerja() ada di config/perkara_helper.php
+// Hitungan 30 hari kerja dimulai dari kolom tanggal_register (bukan created_at).
 
 // ==========================================
-// 2. FILTER
+// 2. FILTER & QUERY DATABASE
 // ==========================================
 
 $filter = isset($_GET['filter']) ? $_GET['filter'] : 'semua';
 $filter_map = [
-    'semua' => null,
-    'pending' => [
-        'condition' => 'LOWER(p.status) = ?',
-        'value' => 'pending'
-    ],
-    'proses' => [
-        'condition' => 'p.status = ?',
-        'value' => 'Proses Pemeriksaan MPD'
-    ],
-    'selesai_mpd' => [
-        'condition' => 'p.status = ?',
-        'value' => 'Selesai di MPD'
-    ],
-    'diteruskan_mpw' => [
-        'condition' => 'p.status = ?',
-        'value' => 'Diteruskan ke MPW'
-    ]
+    'semua'          => null,
+    'pending'        => ['condition' => 'LOWER(p.status) = ?', 'value' => 'pending'],
+    'proses'         => ['condition' => 'p.status = ?', 'value' => 'Proses Pemeriksaan MPD'],
+    'selesai_mpd'    => ['condition' => 'p.status = ?', 'value' => 'Selesai di MPD'],
+    'diteruskan_mpw' => ['condition' => 'p.status = ?', 'value' => 'Diteruskan ke MPW'],
 ];
 
-if ($filter == 'Pending') {
-    $filter = 'pending';
-}
+if ($filter == 'Pending') $filter = 'pending';
+if (!array_key_exists($filter, $filter_map)) $filter = 'semua';
 
-if (!array_key_exists($filter, $filter_map)) {
-    $filter = 'semua';
-}
-
-$sql = "SELECT 
+$sql = "SELECT
             p.*,
             n.nama AS nama_notaris,
             k.nama_kedudukan
         FROM perkara_mpw p
-        LEFT JOIN notaris n 
-            ON p.id_notaris = n.id_notaris
-        LEFT JOIN kedudukan k 
-            ON p.id_kedudukan = k.id_kedudukan
+        LEFT JOIN notaris n ON p.id_notaris = n.id_notaris
+        LEFT JOIN kedudukan k ON p.id_kedudukan = k.id_kedudukan
         WHERE 1=1";
 
 $params = [];
 $filter_condition = $filter_map[$filter];
-
 if ($filter_condition !== null) {
     $sql .= " AND {$filter_condition['condition']}";
     $params[] = $filter_condition['value'];
 }
-
 $sql .= " ORDER BY p.id_perkara DESC";
 
 $query = $koneksi->prepare($sql);
 $query->execute($params);
+$rows = $query->fetchAll(PDO::FETCH_ASSOC);
 
 $daftar_libur = getHariLiburNasional();
+$daftar_libur = is_array($daftar_libur) ? array_values(array_unique(array_filter($daftar_libur))) : [];
+sort($daftar_libur);
 
+$dokumen_list = [
+    'surat_pengaduan'           => 'Surat Pengaduan',
+    'sk_majelis_pemeriksa'      => 'SK Majelis',
+    'surat_pemanggilan'         => 'S. Pemanggilan',
+    'ba_pemeriksaan'            => 'BA Pemeriksaan',
+    'laporan_hasil_pemeriksaan' => 'LHP MPD',
+    'rekomendasi'               => 'Rekomendasi',
+];
+
+$modals_perkara = [];
 ?>
 
 <style>
-    .page-bg { background-color: #f8fafc; }
-    .inner-wrapper { padding: 25px 15px; }
-    .panel-header-custom { border: none; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); margin-bottom: 25px; background: #fff; }
-    .panel-body-header { padding: 24px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; }
-    .header-title { margin: 0; font-weight: 700; color: #1e293b; font-size: 26px; letter-spacing: -0.5px; display: flex; align-items: center; gap: 12px; }
-    .header-icon { color: #3b82f6; background: #eff6ff; padding: 10px; border-radius: 10px; font-size: 20px; }
-    .header-subtitle { color: #64748b; margin: 6px 0 0 0; font-size: 14px; }
-    .filter-container { margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
-    .btn-filter { border-radius: 20px; font-weight: 600; padding: 6px 18px; }
-    .panel-table-container { border: none; border-radius: 12px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.05); background: #fff; overflow: hidden; position: relative; min-height: 200px; }
+    :root {
+        --bg-canvas: #f4f6f9;
+        --bg-surface: #ffffff;
+        --bg-subtle: #f8f9fb;
+        --ink-primary: #18202c;
+        --ink-secondary: #526071;
+        --ink-muted: #8695a8;
+        --line-soft: #e6ebf1;
+        --line-strong: #d4dce6;
+        --accent-slate: #1e3a5f;
+        --accent-blue: #2458b8;
+        --accent-blue-soft: #eef3fc;
+    }
 
+    .page-bg {
+        background-color: var(--bg-canvas);
+        min-height: 100vh;
+        font-variant-numeric: tabular-nums;
+    }
+    .inner-wrapper {
+        padding: 24px 18px 36px;
+        max-width: 100%;
+    }
+
+    /* Top Header Bar - Editorial Legal Register */
+    .register-masthead {
+        background: var(--bg-surface);
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        padding: 20px 24px;
+        margin-bottom: 16px;
+        box-shadow: 0 1px 2px rgba(24, 32, 44, 0.04);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+    .masthead-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+    .masthead-mark {
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        background: var(--accent-slate);
+        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 18px;
+        flex-shrink: 0;
+    }
+    .header-title {
+        margin: 0;
+        font-weight: 700;
+        color: var(--ink-primary);
+        font-size: 22px;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+    }
+    .header-subtitle {
+        color: var(--ink-secondary);
+        margin: 3px 0 0;
+        font-size: 13px;
+    }
+    .masthead-meta {
+        font-size: 12px;
+        color: var(--ink-secondary);
+        background: var(--bg-subtle);
+        border: 1px solid var(--line-soft);
+        padding: 7px 12px;
+        border-radius: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .masthead-meta strong {
+        color: var(--ink-primary);
+    }
+
+    /* Filter Bar */
+    .filter-container {
+        margin-bottom: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .filter-form-group {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--bg-surface);
+        border: 1px solid var(--line-soft);
+        border-radius: 9px;
+        padding: 6px 12px;
+        box-shadow: 0 1px 2px rgba(24, 32, 44, 0.03);
+    }
+    .filter-form-group label {
+        margin: 0;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--ink-secondary);
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .filter-select {
+        border: 1px solid var(--line-strong) !important;
+        border-radius: 7px !important;
+        font-size: 12.5px !important;
+        font-weight: 600 !important;
+        color: var(--ink-primary) !important;
+        background-color: var(--bg-subtle) !important;
+        height: 32px !important;
+        padding: 4px 10px !important;
+        width: 210px !important;
+    }
+    .filter-select:focus {
+        border-color: var(--accent-blue) !important;
+        background-color: #fff !important;
+        outline: none;
+    }
+
+    /* Table Surface */
+    .panel-table-container {
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(24, 32, 44, 0.04);
+        background: var(--bg-surface);
+        overflow: hidden;
+        position: relative;
+        min-height: 220px;
+    }
     .table-loading-overlay {
         position: absolute;
-        top: 0; left: 0; right: 0; bottom: 0;
-        background-color: rgba(255, 255, 255, 0.85);
+        inset: 0;
+        background: rgba(255, 255, 255, 0.88);
+        backdrop-filter: blur(2px);
         z-index: 100;
         display: flex;
         align-items: center;
         justify-content: center;
         flex-direction: column;
-        gap: 12px;
-        transition: opacity 0.3s ease-in-out;
+        gap: 10px;
+        transition: opacity 0.25s ease;
     }
     .spinner-custom {
-        width: 40px;
-        height: 40px;
-        border: 4px solid #e2e8f0;
-        border-top: 4px solid #2563eb;
+        width: 34px;
+        height: 34px;
+        border: 3px solid #e6ebf1;
+        border-top-color: var(--accent-slate);
         border-radius: 50%;
-        animation: spin 0.8s linear infinite;
+        animation: spin 0.75s linear infinite;
     }
-    .loading-text { font-weight: 600; color: #475569; font-size: 14px; }
-    @keyframes spin {
-        0% { transform: rotate(0deg); }
-        100% { transform: rotate(360deg); }
+    .loading-text {
+        font-weight: 600;
+        color: var(--ink-secondary);
+        font-size: 13px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .table-custom > thead > tr > th {
+        background-color: var(--bg-subtle);
+        color: var(--ink-secondary);
+        font-weight: 700;
+        text-transform: uppercase;
+        font-size: 10.5px;
+        letter-spacing: 0.06em;
+        padding: 12px 13px !important;
+        border-bottom: 1px solid var(--line-strong) !important;
+        border-top: none !important;
+        white-space: nowrap;
+    }
+    .table-custom > tbody > tr {
+        transition: background-color 0.14s ease;
+    }
+    .table-custom > tbody > tr:hover {
+        background-color: #fafbfd !important;
+    }
+    .table-custom > tbody > tr > td {
+        vertical-align: middle !important;
+        padding: 13px 13px !important;
+        color: var(--ink-primary);
+        border-bottom: 1px solid var(--line-soft) !important;
+        font-size: 12.5px;
+        line-height: 1.45;
     }
 
-    .table-custom > tbody > tr > td { vertical-align: middle !important; padding: 16px 15px !important; color: #334155; border-bottom: 1px solid #f1f5f9 !important; font-size: 13px; }
-    .table-custom > thead > tr > th { background-color: #f8fafc; color: #475569; font-weight: 600; text-transform: uppercase; font-size: 11px; letter-spacing: 0.75px; padding: 14px 15px !important; border-bottom: 2px solid #e2e8f0 !important; border-top: none !important; }
-    .doc-badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; margin: 2px 2px 2px 0; background-color: #f1f5f9; color: #475569; border-radius: 4px; font-size: 11px; text-decoration: none !important; border: 1px solid #e2e8f0; font-weight: 500; }
-    .doc-badge:hover { background-color: #fee2e2; color: #dc2626; border-color: #fca5a5; }
-    .btn-link-action { background-color: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; font-weight: 600; padding: 4px 8px; border-radius: 4px; display: inline-flex; align-items: center; gap: 4px; text-decoration: none !important; font-size: 11px; }
-    .badge-progress-register { font-size: 11px; padding: 5px 10px; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; background-color: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
-    .badge-progress-pemeriksaan { font-size: 11px; padding: 5px 10px; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px; background-color: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
-    .phone-container { font-size: 12px; color: #475569; background: #f8fafc; padding: 3px 6px; border-radius: 4px; border: 1px solid #e2e8f0; display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; }
-    .flex-center-column { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-    .btn-dukung-tambahan { width: 100%; max-width: 160px; display: flex; align-items: center; justify-content: center; gap: 5px; white-space: normal; text-align: center; line-height: 1.4; padding: 6px 10px; }
-    .action-stack { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
-    .action-stack .btn { font-weight: 600; }
+    /* Cell Helpers */
+    .reg-code {
+        font-weight: 700;
+        color: var(--ink-primary);
+        font-size: 12.5px;
+        letter-spacing: -0.01em;
+    }
+    .party-name {
+        font-weight: 600;
+        color: var(--ink-primary);
+        font-size: 12.5px;
+    }
+    .party-sub {
+        font-size: 11px;
+        color: var(--ink-secondary);
+        margin-top: 2px;
+    }
+    .phone-container {
+        font-size: 11px;
+        color: var(--ink-secondary);
+        background: var(--bg-subtle);
+        padding: 2px 7px;
+        border-radius: 5px;
+        border: 1px solid var(--line-soft);
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        margin-top: 4px;
+    }
 
-    .badge-progress-proses { background:#FEF3C7; color:#92400E; border:1px solid #FCD34D; }
-    .badge-progress-selesai { background:#DCFCE7; color:#166534; border:1px solid #BBF7D0; }
-    .badge-progress-mpw { background:#DBEAFE; color:#1D4ED8; border:1px solid #BFDBFE; }
+    /* Status & Deadline */
+    .status-stack {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+    .badge-progress-pemeriksaan {
+        font-size: 11px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #e8f1fc;
+        color: #1c4e9c;
+        border: 1px solid #c5daf7;
+    }
+    .badge-progress-proses {
+        font-size: 11px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #fef5e2;
+        color: #8a5308;
+        border: 1px solid #f7dfa6;
+    }
+    .badge-progress-selesai {
+        font-size: 11px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #e7f6ed;
+        color: #156238;
+        border: 1px solid #bce5cc;
+    }
+    .badge-progress-mpw {
+        font-size: 11px;
+        padding: 4px 9px;
+        border-radius: 999px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        background: #e9eefb;
+        color: #1f459e;
+        border: 1px solid #c6d4f5;
+    }
+    .btn-libur-row {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 3px 9px;
+        border-radius: 6px;
+        background: var(--bg-subtle);
+        color: var(--accent-slate);
+        border: 1px solid var(--line-strong);
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+    }
+    .btn-libur-row:hover {
+        background: var(--accent-blue-soft);
+        color: var(--accent-blue);
+        border-color: #b7ccf2;
+    }
+
+    /* Action Buttons */
+    .superadmin-actions {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        min-width: 132px;
+    }
+    .superadmin-actions .btn {
+        width: 100%;
+        max-width: 132px;
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 5px 10px;
+        border-radius: 7px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: all 0.14s ease;
+    }
+
+    /* Documents & Supporting Links */
+    .doc-wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+    }
+    .doc-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 8px;
+        background: var(--bg-subtle);
+        color: var(--ink-primary);
+        border-radius: 6px;
+        font-size: 11px;
+        text-decoration: none !important;
+        border: 1px solid var(--line-soft);
+        font-weight: 500;
+        transition: all 0.14s ease;
+    }
+    .doc-badge:hover {
+        background: #fdf2f2;
+        color: #b91c1c;
+        border-color: #f3c6c6;
+    }
+    .flex-center-column {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+    }
+    .btn-link-action {
+        background: #eef9f2;
+        color: #14633b;
+        border: 1px solid #c3e6d2;
+        font-weight: 600;
+        padding: 4px 8px;
+        border-radius: 6px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 5px;
+        text-decoration: none !important;
+        font-size: 11px;
+        transition: all 0.14s ease;
+    }
+    .btn-link-action:hover {
+        background: #dcf2e5;
+        color: #0f4c2d;
+    }
+    .btn-dukung-tambahan {
+        width: 100%;
+        max-width: 152px;
+        white-space: normal;
+        text-align: center;
+        line-height: 1.3;
+    }
+
+    /* Modal Kalender 30 Hari Kerja */
+    .modal-content {
+        border: 1px solid var(--line-soft);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 18px 40px rgba(24, 32, 44, 0.16);
+    }
+    .modal-header {
+        background: var(--bg-subtle);
+        border-bottom: 1px solid var(--line-soft);
+        padding: 15px 20px;
+    }
+    .modal-title {
+        font-weight: 700;
+        color: var(--ink-primary);
+        font-size: 16px;
+    }
+    .modal-body {
+        padding: 18px 20px;
+    }
+    .ringkasan-waktu-box {
+        background: var(--bg-subtle);
+        border: 1px solid var(--line-soft);
+        border-radius: 9px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        font-size: 12px;
+    }
+    .ringkasan-caption {
+        color: var(--ink-secondary);
+        font-size: 11px;
+        margin-bottom: 2px;
+    }
+    .ringkasan-value {
+        font-weight: 700;
+        color: var(--ink-primary);
+        font-size: 12.5px;
+    }
+    .kalender-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 14px;
+        margin-bottom: 10px;
+        font-size: 11px;
+        color: var(--ink-secondary);
+    }
+    .legend-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+    .legend-dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 3px;
+        display: inline-block;
+        border: 1px solid rgba(24, 32, 44, 0.16);
+    }
+    .kalender-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+        gap: 6px;
+        max-height: 290px;
+        overflow-y: auto;
+        padding: 6px;
+        border: 1px solid var(--line-soft);
+        border-radius: 9px;
+        background: var(--bg-surface);
+    }
+    .kal-cell {
+        border: 1px solid var(--line-soft);
+        border-radius: 7px;
+        padding: 6px 4px;
+        text-align: center;
+        font-size: 10px;
+        line-height: 1.25;
+        background: var(--bg-subtle);
+        color: var(--ink-primary);
+    }
+    .kal-cell.is-kerja { background: #edf8f1; border-color: #c4e5d0; color: #156238; }
+    .kal-cell.is-weekend { background: #f2f4f7; border-color: #dce1e8; color: var(--ink-secondary); }
+    .kal-cell.is-libur { background: #fdf0f0; border-color: #f3c8c8; color: #a61b1b; font-weight: 600; }
+    .kal-cell.is-start { box-shadow: inset 0 0 0 2px var(--accent-blue); }
+    .kal-cell.is-today { box-shadow: inset 0 0 0 2px #c47a0e; }
+    .kal-cell.is-deadline { background: var(--accent-slate); border-color: var(--accent-slate); color: #fff; font-weight: 700; }
+    .libur-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        max-height: 145px;
+        overflow-y: auto;
+    }
+    .libur-chip {
+        font-size: 11px;
+        padding: 4px 9px;
+        border-radius: 6px;
+        background: #fdf0f0;
+        color: #9b1c1c;
+        border: 1px solid #f3c8c8;
+        font-weight: 600;
+    }
 </style>
 
 <div id="page-wrapper" class="page-bg">
-
     <div id="page-inner" class="inner-wrapper">
-
         <div class="row">
-
             <div class="col-md-12">
 
-                <div class="panel panel-default panel-header-custom">
-
-                    <div class="panel-body panel-body-header">
-
+                <div class="register-masthead">
+                    <div class="masthead-left">
+                        <div class="masthead-mark"><i class="fa fa-gavel"></i></div>
                         <div>
-
-                            <h2 class="header-title">
-                                <i class="fa fa-gavel header-icon"></i>
-                                Register Perkara
-                            </h2>
-
-                            <p class="header-subtitle">
-                                Manajemen daftar perkara hukum Majelis Pengawas
-                            </p>
-
+                            <h2 class="header-title">Register Perkara</h2>
+                            <p class="header-subtitle">Manajemen daftar perkara hukum Majelis Pengawas</p>
                         </div>
-
                     </div>
-
+                    <div class="masthead-meta">
+                        <i class="fa fa-database"></i>
+                        <span>Total Tampil: <strong><?= count($rows); ?></strong> perkara</span>
+                    </div>
                 </div>
 
                 <div class="filter-container">
-
                     <?php
                     $filter_labels = [
-                        'semua' => 'Semua Data',
-                        'pending' => 'Pending',
-                        'proses' => 'Proses MPD',
-                        'selesai_mpd' => 'Selesai MPD',
-                        'diteruskan_mpw' => 'Diteruskan MPW'
+                        'semua'          => 'Semua Data',
+                        'pending'        => 'Pending',
+                        'proses'         => 'Proses MPD',
+                        'selesai_mpd'    => 'Selesai MPD',
+                        'diteruskan_mpw' => 'Diteruskan MPW',
                     ];
                     ?>
-                    <form method="GET" action="perkara_index.php" style="display:inline-flex; align-items:center; gap:8px;">
-                        <label for="filterPerkara" style="margin:0; font-weight:600; color:#475569;">Filter</label>
+                    <form method="GET" action="perkara_index.php" class="filter-form-group">
+                        <label for="filterPerkara"><i class="fa fa-sliders"></i> Filter Status</label>
                         <select id="filterPerkara"
                                 name="filter"
-                                class="form-control"
-                                style="width:220px; border-radius:8px; font-weight:600;"
+                                class="form-control filter-select"
                                 onchange="this.form.submit()">
                             <?php foreach ($filter_labels as $filter_key => $filter_label): ?>
                                 <option value="<?= e($filter_key); ?>" <?= ($filter == $filter_key) ? 'selected' : ''; ?>>
@@ -286,296 +668,347 @@ $daftar_libur = getHariLiburNasional();
                             <?php endforeach; ?>
                         </select>
                     </form>
-
                 </div>
 
                 <div class="panel panel-default panel-table-container">
-
                     <div id="loadingOverlay" class="table-loading-overlay">
                         <div class="spinner-custom"></div>
                         <div class="loading-text">Memproses data perkara...</div>
                     </div>
 
                     <div class="panel-body" style="padding:0;">
-
                         <div class="table-responsive">
-
                             <table id="tablePerkara"
                                    class="table table-hover table-custom"
                                    style="width:100%; margin-bottom:0;">
-
                                 <thead>
-
                                     <tr>
                                         <th style="width:40px; text-align:center;">No</th>
                                         <th style="width:130px;">No. Register</th>
                                         <th style="min-width:150px;">Judul Perkara</th>
-                                        <th style="width:120px;">Tgl. Input</th>
+                                        <th style="width:210px;">Riwayat</th>
                                         <th style="min-width:140px;">Pihak Terlapor</th>
                                         <th style="min-width:140px;">Pihak Pelapor</th>
-                                        <th style="width:180px; text-align:center;">Status Penanganan</th>
-                                        <th style="width:220px; text-align:center;">Aksi</th>
-                                        <th style="width:180px; text-align:center;">Status Verifikasi</th>
+                                        <th style="width:185px; text-align:center;">Status Penanganan</th>
+                                        <th style="width:155px; text-align:center;">Aksi</th>
+                                        <th style="width:170px; text-align:center;">Status Verifikasi</th>
                                         <th style="min-width:250px;">Daftar Seluruh Berkas Perkara (PDF)</th>
-                                        <th style="width:130px; text-align:center;">Data Dukung</th>
+                                        <th style="width:145px; text-align:center;">Data Dukung</th>
                                     </tr>
-
                                 </thead>
-
                                 <tbody>
-
                                 <?php
                                 $no = 1;
-
-                                while($data = $query->fetch(PDO::FETCH_ASSOC)):
-
+                                foreach ($rows as $data):
                                     $status = !empty($data['status']) ? $data['status'] : 'Pending';
-                                    if (strtolower($status) == 'pending') {
-                                        $status = 'Pending';
-                                    }
+                                    if (strtolower($status) == 'pending') $status = 'Pending';
 
                                     $baseUrl = $url ?? '';
                                     $nama_terlapor = ($data['jenis_terlapor'] == 'database')
                                         ? ($data['nama_notaris'] ?? '')
                                         : ($data['nama_terlapor_manual'] ?? '');
-                                    $has_documents = !empty($data['surat_pengaduan']) ||
-                                                     !empty($data['ba_pemeriksaan']) ||
-                                                     !empty($data['laporan_hasil_pemeriksaan']) ||
-                                                     !empty($data['sk_majelis_pemeriksa']) ||
-                                                     !empty($data['surat_pemanggilan']) ||
-                                                     !empty($data['rekomendasi']);
+
+                                    $has_documents = false;
+                                    foreach ($dokumen_list as $col => $_) {
+                                        if (!empty($data[$col])) { $has_documents = true; break; }
+                                    }
+
                                     $can_verify = ($status == 'Diteruskan ke MPW');
+                                    $sisa_hari = hitungSisaHariKerja($data['tanggal_register'] ?? null, $daftar_libur);
+                                    $kalender_perkara = hitungRentangKalenderPerkara($data['tanggal_register'] ?? null, $daftar_libur);
+                                    $deadline_teks = !empty($kalender_perkara['deadline_ymd'])
+                                        ? formatTanggalSajaIndo($kalender_perkara['deadline_ymd'])
+                                        : '-';
+                                    $modal_id = 'modalLiburPerkara_' . (int)$data['id_perkara'];
+
+                                    $modals_perkara[] = [
+                                        'modal_id'  => $modal_id,
+                                        'data'      => $data,
+                                        'sisa_hari' => $sisa_hari,
+                                        'kalender'  => $kalender_perkara,
+                                    ];
                                 ?>
-
                                     <tr>
-                                        <td style="text-align:center; font-weight:600; color:#94a3b8;">
-                                            <?= $no++; ?>
-                                        </td>
-
-                                        <td style="font-weight:600; color:#1e293b;">
-                                            <?= !empty($data['nomor_register']) ? e($data['nomor_register']) : '<span style="color:#94a3b8;">-</span>'; ?>
-                                        </td>
-
-                                        <td style="font-weight:500; color:#334155;">
-                                            <?= !empty($data['judul'])
-                                                ? e($data['judul'])
-                                                : '<span class="text-muted" style="font-style:italic;">Tidak ada judul</span>'; ?>
-                                        </td>
-
-                                        <td style="font-size:12px; color:#475569; font-weight:500;">
-                                            <span><i class="fa fa-calendar" style="color:#94a3b8; margin-right:2px;"></i> <?= formatTanggalIndo($data['created_at']); ?></span>
-                                        </td>
-
+                                        <td style="text-align:center; font-weight:600; color:var(--ink-muted);"><?= $no++; ?></td>
                                         <td>
-                                            <div style="font-weight:600; color:#0f172a;">
-                                                <?= !empty($nama_terlapor) ? e($nama_terlapor) : '-'; ?>
-                                            </div>
-                                            <?php if(!empty($data['nama_kedudukan'])): ?>
-                                                <div style="font-size:11px; color:#64748b; margin-top:2px;">
-                                                    <i class="fa fa-map-marker"></i> <?= e($data['nama_kedudukan']); ?>
-                                                </div>
+                                            <?php if (!empty($data['nomor_register'])): ?>
+                                                <span class="reg-code"><?= e($data['nomor_register']); ?></span>
+                                            <?php else: ?>
+                                                <span style="color:var(--ink-muted);">-</span>
                                             <?php endif; ?>
-                                            <?php if(!empty($data['no_hp_terlapor'])): ?>
+                                        </td>
+                                        <td>
+                                            <?php if (!empty($data['judul'])): ?>
+                                                <span style="font-weight:500; color:var(--ink-primary);"><?= e($data['judul']); ?></span>
+                                            <?php else: ?>
+                                                <span style="color:var(--ink-muted); font-style:italic;">Tidak ada judul</span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td data-order="<?= e($data['created_at']); ?>"><?= perkara_render_riwayat($data); ?></td>
+                                        <td>
+                                            <div class="party-name"><?= !empty($nama_terlapor) ? e($nama_terlapor) : '-'; ?></div>
+                                            <?php if (!empty($data['nama_kedudukan'])): ?>
+                                                <div class="party-sub"><i class="fa fa-map-marker"></i> <?= e($data['nama_kedudukan']); ?></div>
+                                            <?php endif; ?>
+                                            <?php if (!empty($data['no_hp_terlapor'])): ?>
                                                 <div class="phone-container"><i class="fa fa-phone"></i> <?= e($data['no_hp_terlapor']); ?></div>
                                             <?php endif; ?>
                                         </td>
-
                                         <td>
-                                            <div style="font-weight:600; color:#334155;">
-                                                <i class="fa fa-user" style="color:#cbd5e1;"></i> <?= e($data['nama_pelapor']); ?>
-                                            </div>
-                                            <?php if(!empty($data['no_hp_pelapor'])): ?>
-                                                <div class="phone-container" style="background-color:#fff;"><i class="fa fa-phone"></i> <?= e($data['no_hp_pelapor']); ?></div>
+                                            <div class="party-name"><i class="fa fa-user" style="color:var(--ink-muted); margin-right:3px;"></i> <?= e($data['nama_pelapor']); ?></div>
+                                            <?php if (!empty($data['no_hp_pelapor'])): ?>
+                                                <div class="phone-container"><i class="fa fa-phone"></i> <?= e($data['no_hp_pelapor']); ?></div>
                                             <?php endif; ?>
                                         </td>
-
                                         <td class="text-center align-middle">
-                                            <div class="d-flex flex-column align-items-center justify-content-center" style="gap: 6px;">
-                                                
+                                            <div class="status-stack">
                                                 <?php if ($status == 'Pending'): ?>
-                                                    <span class="badge badge-secondary px-2 py-1">
-                                                        <i class="fa fa-clock-o mr-1"></i> Pending
-                                                    </span>
-
+                                                    <span class="badge badge-secondary px-2 py-1"><i class="fa fa-clock-o mr-1"></i> Pending</span>
                                                 <?php elseif ($status == 'Proses Pemeriksaan MPD' || $status == 'Register Perkara'): ?>
-                                                    <span class="badge-progress-proses px-2 py-1">
-                                                        <i class="fa fa-hourglass-half mr-1"></i> 
+                                                    <span class="badge-progress-proses">
+                                                        <i class="fa fa-hourglass-half"></i>
                                                         <?= ($status == 'Register Perkara') ? 'Register Perkara' : 'Proses Pemeriksaan MPD'; ?>
                                                     </span>
-
-                                                    <?php 
-                                                    $sisa_hari = hitungSisaHariKerja($data['created_at'], $daftar_libur); 
-                                                    if ($sisa_hari > 5): 
-                                                    ?>
-                                                        <small class="text-success font-weight-bold mt-1">
-                                                            <i class="fa fa-calendar-check-o mr-1"></i> Sisa <?= $sisa_hari; ?> Hari Kerja
-                                                        </small>
+                                                    <?php if ($sisa_hari === null): ?>
+                                                        <small style="color:var(--ink-muted);">Tgl. register belum tercatat</small>
+                                                    <?php elseif ($sisa_hari > 5): ?>
+                                                        <small style="color:#156238; font-weight:600;"><i class="fa fa-calendar-check-o"></i> Sisa <?= $sisa_hari; ?> Hari Kerja</small>
                                                     <?php elseif ($sisa_hari >= 0): ?>
-                                                        <small class="text-warning font-weight-bold mt-1">
-                                                            <i class="fa fa-exclamation-triangle mr-1"></i> Sisa <?= $sisa_hari; ?> Hari
-                                                        </small>
+                                                        <small style="color:#8a5308; font-weight:600;"><i class="fa fa-exclamation-triangle"></i> Sisa <?= $sisa_hari; ?> Hari</small>
                                                     <?php else: ?>
-                                                        <small class="text-danger font-weight-bold mt-1">
-                                                            <i class="fa fa-exclamation-circle mr-1"></i> Lewat <?= abs($sisa_hari); ?> Hari
-                                                        </small>
+                                                        <small style="color:#a61b1b; font-weight:600;"><i class="fa fa-exclamation-circle"></i> Lewat <?= abs($sisa_hari); ?> Hari</small>
                                                     <?php endif; ?>
-
                                                 <?php elseif ($status == 'Selesai di MPD'): ?>
-                                                    <span class="badge-progress-selesai px-2 py-1">
-                                                        <i class="fa fa-check-circle mr-1"></i> Selesai di MPD
-                                                    </span>
-
+                                                    <span class="badge-progress-selesai"><i class="fa fa-check-circle"></i> Selesai di MPD</span>
                                                 <?php elseif ($status == 'Diteruskan ke MPW'): ?>
-                                                    <span class="badge-progress-mpw px-2 py-1">
-                                                        <i class="fa fa-share-square mr-1"></i> Diteruskan ke MPW
-                                                    </span>
-
+                                                    <span class="badge-progress-mpw"><i class="fa fa-share-square"></i> Diteruskan ke MPW</span>
                                                 <?php elseif ($status == 'Perkara Pemeriksaan'): ?>
-                                                    <span class="badge-progress-pemeriksaan px-2 py-1">
-                                                        <i class="fa fa-check-square-o mr-1"></i> Perkara Pemeriksaan
-                                                    </span>
-
+                                                    <span class="badge-progress-pemeriksaan"><i class="fa fa-check-square-o"></i> Perkara Pemeriksaan</span>
                                                 <?php elseif ($status == 'Selesai'): ?>
-                                                    <span class="badge-progress-selesai px-2 py-1">
-                                                        <i class="fa fa-check-circle mr-1"></i> Selesai
-                                                    </span>
+                                                    <span class="badge-progress-selesai"><i class="fa fa-check-circle"></i> Selesai</span>
                                                 <?php endif; ?>
 
+                                                <button type="button"
+                                                        class="btn-libur-row"
+                                                        data-toggle="modal"
+                                                        data-target="#<?= e($modal_id); ?>"
+                                                        title="Lihat kalender 30 hari kerja & tanggal libur nasional">
+                                                    <i class="fa fa-calendar"></i> Deadline: <?= e($deadline_teks); ?>
+                                                </button>
                                             </div>
                                         </td>
-
-                                        <td class="text-center align-middle" style="vertical-align: middle; min-width: 160px;">
-                                            <div class="d-flex flex-column align-items-center justify-content-center" style="gap: 8px;">
-                                                
+                                        <td class="text-center align-middle">
+                                            <div class="superadmin-actions">
                                                 <a href="perkara_detail.php?id=<?= (int)$data['id_perkara']; ?>"
-                                                class="btn btn-outline-info font-weight-bold fw-bold px-4 py-2 shadow-sm w-100" 
-                                                style="max-width: 140px; font-size: 13px; border-width: 2px;">
-                                                    <i class="fa fa-eye mr-2 me-2"></i> Detail
+                                                   class="btn btn-outline-info btn-sm">
+                                                    <i class="fa fa-eye"></i> Detail
                                                 </a>
-
-                                                <?php if($can_verify): ?>
+                                                <?php if ($can_verify): ?>
                                                     <a href="perkara_verifikasi.php?id=<?= (int)$data['id_perkara']; ?>"
-                                                    target="_blank"
-                                                    class="btn btn-outline-primary font-weight-bold fw-bold px-4 py-2 shadow-sm w-100"
-                                                    style="max-width: 140px; font-size: 13px; border-width: 2px;">
-                                                        <i class="fa fa-check-square-o mr-2 me-2"></i> Verifikasi
+                                                       target="_blank"
+                                                       class="btn btn-outline-primary btn-sm">
+                                                        <i class="fa fa-check-square-o"></i> Verifikasi
                                                     </a>
                                                 <?php endif; ?>
-
                                                 <a href="<?= e($url); ?>act/hapus_perkara.php?id=<?= (int)$data['id_perkara']; ?>"
-                                                class="btn btn-outline-danger font-weight-bold fw-bold px-4 py-2 shadow-sm w-100"
-                                                style="max-width: 140px; font-size: 13px; border-width: 2px;"
-                                                onclick="return confirm('Yakin ingin menghapus perkara ini? Seluruh data dan file akan dihapus permanen.')">
-                                                    <i class="fa fa-trash mr-2 me-2"></i> Hapus
+                                                   class="btn btn-outline-danger btn-sm"
+                                                   onclick="return confirm('Yakin ingin menghapus perkara ini? Seluruh data dan file akan dihapus permanen.')">
+                                                    <i class="fa fa-trash"></i> Hapus
                                                 </a>
-
                                             </div>
                                         </td>
-
                                         <td style="text-align:center;">
-
-                                            <?php if($can_verify): ?>
-
-                                                <?php if(isset($data['verifikasi']) && $data['verifikasi'] == 'Terverifikasi'): ?>
-
-                                                    <span class="badge badge-success" style="padding:8px 12px;">
-                                                        <i class="fa fa-check-circle"></i>
-                                                        Terverifikasi
-                                                    </span>
-
-                                                <?php elseif(isset($data['verifikasi']) && $data['verifikasi'] == 'Tidak Terverifikasi'): ?>
-
-                                                    <span class="badge badge-danger" style="padding:8px 12px;">
-                                                        <i class="fa fa-times-circle"></i>
-                                                        Tidak Terverifikasi
-                                                    </span>
-
+                                            <?php if ($can_verify): ?>
+                                                <?php if (isset($data['verifikasi']) && $data['verifikasi'] == 'Terverifikasi'): ?>
+                                                    <span class="badge badge-success" style="padding:6px 11px; border-radius:999px;"><i class="fa fa-check-circle"></i> Terverifikasi</span>
+                                                <?php elseif (isset($data['verifikasi']) && $data['verifikasi'] == 'Tidak Terverifikasi'): ?>
+                                                    <span class="badge badge-danger" style="padding:6px 11px; border-radius:999px;"><i class="fa fa-times-circle"></i> Tidak Terverifikasi</span>
                                                 <?php else: ?>
-
-                                                    <span class="badge badge-warning" style="padding:8px 12px;">
-                                                        Belum Verifikasi
-                                                    </span>
-
+                                                    <span class="badge badge-warning" style="padding:6px 11px; border-radius:999px;">Belum Verifikasi</span>
                                                 <?php endif; ?>
-
                                             <?php else: ?>
-
-                                                <span style="color:#94a3b8;">-</span>
-
+                                                <span style="color:var(--ink-muted);">-</span>
                                             <?php endif; ?>
-
                                         </td>
-
                                         <td>
-                                            <div style="display:flex; flex-wrap:wrap; gap:2px;">
-                                                <?php if(!empty($data['surat_pengaduan'])): ?>
-                                                    <a href="<?= e($baseUrl . $data['surat_pengaduan']); ?>" target="_blank" class="doc-badge"><i class="fa fa-file-pdf-o text-danger"></i> Surat Pengaduan</a>
-                                                <?php endif; ?>
-                                                <?php if(!empty($data['sk_majelis_pemeriksa'])): ?>
-                                                    <a href="<?= e($baseUrl . $data['sk_majelis_pemeriksa']); ?>" target="_blank" class="doc-badge"><i class="fa fa-file-pdf-o text-danger"></i> SK Majelis</a>
-                                                <?php endif; ?>
-                                                <?php if(!empty($data['surat_pemanggilan'])): ?>
-                                                    <a href="<?= e($baseUrl . $data['surat_pemanggilan']); ?>" target="_blank" class="doc-badge"><i class="fa fa-file-pdf-o text-danger"></i> S. Pemanggilan</a>
-                                                <?php endif; ?>
-                                                <?php if(!empty($data['ba_pemeriksaan'])): ?>
-                                                    <a href="<?= e($baseUrl . $data['ba_pemeriksaan']); ?>" target="_blank" class="doc-badge"><i class="fa fa-file-pdf-o text-danger"></i> BA Pemeriksaan</a>
-                                                <?php endif; ?>
-                                                <?php if(!empty($data['laporan_hasil_pemeriksaan'])): ?>
-                                                    <a href="<?= e($baseUrl . $data['laporan_hasil_pemeriksaan']); ?>" target="_blank" class="doc-badge"><i class="fa fa-file-pdf-o text-danger"></i> LHP MPD</a>
-                                                <?php endif; ?>
-                                                <?php if(!empty($data['rekomendasi'])): ?>
-                                                    <a href="<?= e($baseUrl . $data['rekomendasi']); ?>" target="_blank" class="doc-badge"><i class="fa fa-file-pdf-o text-danger"></i> Rekomendasi</a>
-                                                <?php endif; ?>
-                                                <?php if(!$has_documents): ?>
-                                                    <span style="color:#94a3b8; font-style:italic; font-size:12px;">Belum ada berkas</span>
+                                            <div class="doc-wrap">
+                                                <?php foreach ($dokumen_list as $col => $label): ?>
+                                                    <?php if (!empty($data[$col])): ?>
+                                                        <a href="<?= e($baseUrl . $data[$col]); ?>" target="_blank" class="doc-badge">
+                                                            <i class="fa fa-file-pdf-o text-danger"></i> <?= e($label); ?>
+                                                        </a>
+                                                    <?php endif; ?>
+                                                <?php endforeach; ?>
+                                                <?php if (!$has_documents): ?>
+                                                    <span style="color:var(--ink-muted); font-style:italic; font-size:11.5px;">Belum ada berkas</span>
                                                 <?php endif; ?>
                                             </div>
                                         </td>
-
                                         <td style="text-align:center;">
                                             <div class="flex-center-column">
-                                                <?php if(!empty($data['data_dukung_link'])): ?>
-                                                    <a href="<?= e($data['data_dukung_link']); ?>" target="_blank" class="btn btn-link-action btn-xs" style="width:105px;"><i class="fa fa-external-link"></i> Data Dukung</a>
+                                                <?php if (!empty($data['data_dukung_link'])): ?>
+                                                    <a href="<?= e($data['data_dukung_link']); ?>" target="_blank" class="btn-link-action" style="width:108px;">
+                                                        <i class="fa fa-external-link"></i> Data Dukung
+                                                    </a>
                                                 <?php endif; ?>
-                                                <?php if(!empty($data['data_dukung_tambahan'])): ?>
-                                                    <a href="<?= e($data['data_dukung_tambahan']); ?>" target="_blank" class="btn btn-link-action btn-xs btn-dukung-tambahan">
+                                                <?php if (!empty($data['data_dukung_tambahan'])): ?>
+                                                    <a href="<?= e($data['data_dukung_tambahan']); ?>" target="_blank" class="btn-link-action btn-dukung-tambahan">
                                                         <i class="fa fa-external-link"></i>
                                                         <span>Data Dukung Tambahan</span>
                                                     </a>
                                                 <?php endif; ?>
-                                                <?php if(empty($data['data_dukung_link']) && empty($data['data_dukung_tambahan'])): ?>
-                                                    <span style="color:#cbd5e1;">-</span>
+                                                <?php if (empty($data['data_dukung_link']) && empty($data['data_dukung_tambahan'])): ?>
+                                                    <span style="color:var(--ink-muted);">-</span>
                                                 <?php endif; ?>
                                             </div>
                                         </td>
                                     </tr>
-
-                                <?php endwhile; ?>
-
+                                <?php endforeach; ?>
                                 </tbody>
-
                             </table>
-
                         </div>
-
                     </div>
-
                 </div>
 
             </div>
-
         </div>
-
     </div>
-
 </div>
+
+<!-- ==========================================
+     MODALS KALENDER 30 HARI KERJA & LIBUR NASIONAL
+     ========================================== -->
+<?php foreach ($modals_perkara as $m):
+    $mData = $m['data'];
+    $kal = $m['kalender'];
+    $sisaHari = $m['sisa_hari'];
+    $noRegText = !empty($mData['nomor_register']) ? $mData['nomor_register'] : 'Belum Teregister (ID #' . (int)$mData['id_perkara'] . ')';
+?>
+<div class="modal fade" id="<?= e($m['modal_id']); ?>" tabindex="-1" role="dialog" aria-hidden="true">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Tutup">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+                <h4 class="modal-title">
+                    <i class="fa fa-calendar" style="color:var(--accent-slate); margin-right:6px;"></i> Kalender 30 Hari Kerja &amp; Libur Nasional
+                    <small style="display:block; margin-top:4px; font-size:12px; color:var(--ink-secondary); font-weight:400;">
+                        No. Register: <strong style="color:var(--ink-primary);"><?= e($noRegText); ?></strong>
+                        <?= !empty($mData['judul']) ? ' — ' . e($mData['judul']) : ''; ?>
+                    </small>
+                </h4>
+            </div>
+            <div class="modal-body">
+                <?php if ($kal !== null): ?>
+                    <div class="ringkasan-waktu-box">
+                        <div class="row">
+                            <div class="col-sm-4">
+                                <div class="ringkasan-caption">Awal Register</div>
+                                <div class="ringkasan-value"><?= e(formatTanggalSajaIndo($kal['tanggal_register_ymd'])); ?></div>
+                            </div>
+                            <div class="col-sm-4">
+                                <div class="ringkasan-caption">Estimasi Deadline (Hari Kerja ke-30)</div>
+                                <div class="ringkasan-value" style="color:var(--accent-blue);">
+                                    <?= $kal['deadline_ymd'] ? e(formatTanggalSajaIndo($kal['deadline_ymd'])) : '-'; ?>
+                                </div>
+                            </div>
+                            <div class="col-sm-4">
+                                <div class="ringkasan-caption">Sisa Hari Kerja Saat Ini</div>
+                                <div class="ringkasan-value">
+                                    <?php if ($sisaHari === null): ?>
+                                        -
+                                    <?php elseif ($sisaHari >= 0): ?>
+                                        <span style="color:#156238;"><?= (int)$sisaHari; ?> Hari Kerja</span>
+                                    <?php else: ?>
+                                        <span style="color:#a61b1b;">Lewat <?= abs((int)$sisaHari); ?> Hari</span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="kalender-legend">
+                        <span class="legend-item"><span class="legend-dot" style="background:#edf8f1; border-color:#8fd1a8;"></span> Hari Kerja (1–30)</span>
+                        <span class="legend-item"><span class="legend-dot" style="background:#fdf0f0; border-color:#e8a8a8;"></span> Libur Nasional</span>
+                        <span class="legend-item"><span class="legend-dot" style="background:#f2f4f7; border-color:#b8c2cf;"></span> Akhir Pekan (Sab/Min)</span>
+                        <span class="legend-item"><span class="legend-dot" style="background:#1e3a5f; border-color:#1e3a5f;"></span> Deadline Hari ke-30</span>
+                        <span class="legend-item"><span class="legend-dot" style="background:#fff; border:2px solid #2458b8;"></span> Awal Register</span>
+                        <span class="legend-item"><span class="legend-dot" style="background:#fff; border:2px solid #c47a0e;"></span> Hari Ini</span>
+                    </div>
+
+                    <div class="kalender-grid">
+                        <?php foreach ($kal['hari_list'] as $h):
+                            $cls = ['kal-cell'];
+                            if ($h['is_deadline']) $cls[] = 'is-deadline';
+                            elseif ($h['is_libur']) $cls[] = 'is-libur';
+                            elseif ($h['is_weekend']) $cls[] = 'is-weekend';
+                            elseif ($h['is_kerja']) $cls[] = 'is-kerja';
+                            if ($h['is_start']) $cls[] = 'is-start';
+                            if ($h['is_today']) $cls[] = 'is-today';
+                        ?>
+                            <div class="<?= implode(' ', $cls); ?>" title="<?= e($h['ymd']); ?>">
+                                <div style="font-size:9px; opacity:0.8;"><?= e($h['hari_nama']); ?></div>
+                                <div style="font-weight:700;"><?= e($h['tgl_label']); ?></div>
+                                <?php if ($h['is_deadline']): ?>
+                                    <div style="font-size:9px;">DEADLINE</div>
+                                <?php elseif ($h['is_libur']): ?>
+                                    <div style="font-size:9px;">LIBUR</div>
+                                <?php elseif ($h['is_weekend']): ?>
+                                    <div style="font-size:9px;">LIBUR AKHIR PEKAN</div>
+                                <?php elseif ($h['hari_kerja_ke'] !== null): ?>
+                                    <div style="font-size:9px;">HK #<?= (int)$h['hari_kerja_ke']; ?></div>
+                                <?php endif; ?>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+
+                    <div style="margin-top:14px;">
+                        <div style="font-weight:700; font-size:12px; color:var(--ink-primary); margin-bottom:6px;">
+                            Libur Nasional dalam Rentang Perkara Ini (<?= count($kal['libur_dalam_rentang']); ?>):
+                        </div>
+                        <?php if (!empty($kal['libur_dalam_rentang'])): ?>
+                            <div class="libur-chips">
+                                <?php foreach ($kal['libur_dalam_rentang'] as $tglIn): ?>
+                                    <span class="libur-chip"><?= e(formatTanggalSajaIndo($tglIn) . ' (' . $tglIn . ')'); ?></span>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php else: ?>
+                            <div style="color:var(--ink-secondary); font-size:12px;">Tidak ada tanggal libur nasional di rentang register s.d. deadline perkara ini.</div>
+                        <?php endif; ?>
+                    </div>
+                <?php else: ?>
+                    <div class="alert alert-info" style="font-size:12px; border-radius:8px;">
+                        <i class="fa fa-info-circle"></i> Perkara ini belum memiliki <strong>tanggal_register</strong>, sehingga kalender 30 hari kerja belum dapat dihitung.
+                    </div>
+                <?php endif; ?>
+
+                <hr style="margin:14px 0; border-color:var(--line-soft);">
+                <div style="font-weight:700; font-size:12px; color:var(--ink-primary); margin-bottom:6px;">
+                    Seluruh Daftar Tanggal Libur Nasional Aktif (<?= count($daftar_libur); ?>):
+                </div>
+                <?php if (!empty($daftar_libur)): ?>
+                    <div class="libur-chips">
+                        <?php foreach ($daftar_libur as $tglAll): ?>
+                            <span class="libur-chip"><?= e(formatTanggalSajaIndo($tglAll) . ' (' . $tglAll . ')'); ?></span>
+                        <?php endforeach; ?>
+                    </div>
+                <?php else: ?>
+                    <div style="color:var(--ink-secondary); font-size:12px;">Belum ada tanggal libur nasional yang dimuat.</div>
+                <?php endif; ?>
+            </div>
+            <div class="modal-footer" style="background:var(--bg-subtle); border-top:1px solid var(--line-soft);">
+                <button type="button" class="btn btn-default btn-sm" style="border-radius:7px; font-weight:600;" data-dismiss="modal">Tutup</button>
+            </div>
+        </div>
+    </div>
+</div>
+<?php endforeach; ?>
 
 <?php include "footer.php"; ?>
 
 <script>
-
-$(document).ready(function(){
-
+$(document).ready(function() {
     $('#tablePerkara').DataTable({
         "processing": true,
         "pageLength": 10,
@@ -597,7 +1030,5 @@ $(document).ready(function(){
             $('#loadingOverlay').fadeOut(200);
         }
     });
-
 });
-
 </script>
